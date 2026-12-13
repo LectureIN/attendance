@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f2a44">
+  <title>Attendance</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1><span id="day"></span><span id="date"></span></h1>
+    <button id="open-history" type="button">Past days</button>
+  </header>
+
+  <main>
+    <button id="all-present" type="button">All present</button>
+    <p id="saved" role="status"></p>
+    <ol id="students"></ol>
+  </main>
+
+  <footer>
+    <p id="counts"></p>
+    <button id="share" type="button">Share</button>
+  </footer>
+
+  <dialog id="history" aria-labelledby="history-title">
+    <div class="dialog-bar">
+      <button id="history-back" type="button" hidden>Back</button>
+      <h2 id="history-title">Past days</h2>
+      <button id="history-close" type="button">Close</button>
+    </div>
+    <div id="history-body"></div>
+  </dialog>
+
+  <script src="students.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
