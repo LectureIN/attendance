@@ -8,6 +8,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 body {
   margin: 0 auto;
@@ -39,18 +40,23 @@ header {
   position: sticky;
   top: 0;
   z-index: 1;
+  padding-top: env(safe-area-inset-top);
+  background: var(--ink);
+  color: #fff;
+}
+.top-bar, #past-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
-  background: var(--ink);
-  color: #fff;
+  padding: 12px 16px;
 }
 h1 { font-size: 22px; line-height: 1.2; }
 h1 span { display: block; }
 #date { font-size: 15px; font-weight: 400; }
 header button { flex: none; background: transparent; border-color: #8792ab; color: #fff; }
+#past-bar { padding-block: 6px; background: #fbe7b2; color: var(--ink); font-size: 14px; }
+#past-bar button { border-color: var(--ink); color: var(--ink); }
 
 /* List */
 main { padding: 16px; }
@@ -84,34 +90,36 @@ footer {
   background: var(--paper);
 }
 #counts { font-size: 14px; }
-#share { flex: none; min-width: 110px; background: var(--ink); border-color: var(--ink); color: #fff; }
-#share:disabled { opacity: .45; cursor: default; }
+#share, #save { flex: none; min-width: 110px; background: var(--ink); border-color: var(--ink); color: #fff; }
+button:disabled { opacity: .45; cursor: default; }
 
-/* Past days */
+/* Calendar */
 dialog {
-  width: min(100vw - 24px, 520px);
+  width: min(100vw - 24px, 400px);
   max-width: none;
-  max-height: 85vh;
-  padding: 0 16px 16px;
+  padding: 12px;
   border: 0;
   border-radius: 12px;
   color: var(--ink);
 }
 dialog::backdrop { background: rgb(20 27 45 / .55); }
-.dialog-bar {
-  position: sticky;
-  top: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 0;
-  background: var(--paper);
+.month-bar { display: flex; align-items: center; justify-content: space-between; }
+.month-bar h2 { font-size: 18px; }
+.month-bar button { width: 48px; padding: 0; font-size: 20px; }
+.weekdays, #days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
+.weekdays { padding: 14px 0 6px; color: var(--muted); font-size: 13px; }
+#days { grid-auto-rows: 48px; min-height: 288px; } /* room for six weeks, so the arrows never move */
+#days button { position: relative; min-height: 0; padding: 0 0 8px; border-color: transparent; font-weight: 400; }
+#days button[aria-current="date"] { border-color: var(--ink); font-weight: 700; }
+#days button.open { background: #e6ebf5; }
+#days button.saved::after, .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--present);
 }
-.dialog-bar h2 { flex: 1; font-size: 18px; }
-#history-body .date-row { width: 100%; min-height: 56px; margin-bottom: 8px; padding: 8px 14px; text-align: left; }
-.date-row small { display: block; color: var(--muted); font-weight: 400; }
-#history-body h3 { margin: 16px 0 6px; font-size: 16px; }
-#history-body h3.present { color: var(--present); }
-#history-body h3.absent { color: var(--absent); }
-#history-body li { display: flex; gap: 8px; padding: 4px 0; }
-.note { color: var(--muted); font-size: 14px; }
+#days button.saved::after { content: ""; position: absolute; bottom: 6px; left: calc(50% - 4px); }
+.dot { display: inline-block; margin-right: 6px; }
+#calendar-note { padding: 10px 4px; color: var(--muted); font-size: 14px; }
+#calendar-note.error { color: var(--absent); font-weight: 600; }
+#close-calendar { width: 100%; }

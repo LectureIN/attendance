@@ -1,90 +1,87 @@
-// Each day is stored under its own key, for example "attendance:2026-12-13":
-// { savedAt: ISO time, students: [{ roll, name, status }] }
-// status is "present", "absent" or null (not marked yet).
-const PREFIX = "attendance:";
 const $ = (id) => document.getElementById(id);
 
-let today;  // "YYYY-MM-DD" in the phone's own time zone
-let record; // today's attendance
+let today;                      // "YYYY-MM-DD" in the phone's own time zone
+let openDate;                   // the day on screen: today or a past day
+let record = null;              // attendance for openDate, or null if it could not be loaded
+let dirty = false;              // there are changes that are not saved yet
+let saveFailed = false;
+let saving = Promise.resolve(); // saves run one after another, in the order they were made
 
 // ---------- Dates ----------
 
-function dateKey(d) {
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
+const pad = (n) => String(n).padStart(2, "0");
+const dateKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 function formatKey(key, options) {
   const [y, m, d] = key.split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString("en-IN", options);
 }
 
-const longDate = (key) =>
-  `${formatKey(key, { weekday: "long" })}, ${formatKey(key, { day: "numeric", month: "long", year: "numeric" })}`;
+const weekday = (key) => formatKey(key, { weekday: "long" });
+const dayMonthYear = (key) => formatKey(key, { day: "numeric", month: "long", year: "numeric" });
+const longDate = (key) => `${weekday(key)}, ${dayMonthYear(key)}`;
 
 const savedTime = (iso) =>
   new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 
-// ---------- Storage ----------
+// ---------- Opening a day ----------
 
-function load(key) {
-  try {
-    const data = JSON.parse(localStorage.getItem(PREFIX + key));
-    return data && Array.isArray(data.students) ? data : null;
-  } catch {
-    return null;
-  }
+// Past days keep the names they were saved with. Today follows students.js.
+function buildRecord(date, saved) {
+  if (saved && date !== today) return saved;
+  const marks = new Map((saved ? saved.students : []).map((s) => [s.roll, s.status]));
+  return {
+    savedAt: saved ? saved.savedAt : null,
+    students: [...STUDENTS]
+      .sort((a, b) => a.roll - b.roll)
+      .map((s) => ({ ...s, status: marks.get(s.roll) || null })),
+  };
 }
 
-function save() {
-  const savedAt = new Date().toISOString();
+// Returns false if the teacher chose to stay and keep unsaved changes.
+async function openDay(date) {
+  await saving;
+  if (dirty && !confirm(`Leave without saving your changes to ${longDate(openDate)}?`)) return false;
+  openDate = date;
+  record = null;
+  dirty = saveFailed = false;
+  let loaded = null;
   try {
-    localStorage.setItem(PREFIX + today, JSON.stringify({ ...record, savedAt }));
-    record.savedAt = savedAt;
-    return true;
-  } catch {
-    return false;
+    loaded = buildRecord(date, await Store.load(date));
+  } catch (error) {
+    console.error(error);
   }
+  if (openDate !== date) return true; // another day was opened while this one loaded
+  record = loaded;
+  $("day").textContent = weekday(date);
+  $("date").textContent = dayMonthYear(date);
+  $("past-bar").hidden = date === today;
+  $("students").replaceChildren(...(record ? record.students.map(studentRow) : []));
+  window.scrollTo(0, 0);
+  refresh();
+  return true;
 }
 
-function savedDates() {
-  try {
-    return Object.keys(localStorage)
-      .filter((k) => k.startsWith(PREFIX))
-      .map((k) => k.slice(PREFIX.length))
-      .filter((key) => load(key))
-      .sort()
-      .reverse();
-  } catch {
-    return [];
-  }
+// If the page was left open past midnight, move on to the new day.
+// A past day that is open stays open.
+function dayChanged() {
+  const now = dateKey(new Date());
+  if (now === today) return false;
+  const wasOnToday = openDate === today;
+  today = now;
+  if (wasOnToday) openDay(today);
+  return wasOnToday;
 }
 
-// ---------- Today's list ----------
+// ---------- The list ----------
 
-const withStatus = (rec, status) => rec.students.filter((s) => s.status === status);
+const withStatus = (status) => record.students.filter((s) => s.status === status);
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
-}
-
-function startDay() {
-  today = dateKey(new Date());
-  const saved = load(today);
-  const marks = new Map((saved ? saved.students : []).map((s) => [s.roll, s.status]));
-  record = {
-    savedAt: saved ? saved.savedAt : null,
-    students: [...STUDENTS]
-      .sort((a, b) => a.roll - b.roll)
-      .map((s) => ({ ...s, status: marks.get(s.roll) || null })),
-  };
-  $("day").textContent = formatKey(today, { weekday: "long" });
-  $("date").textContent = formatKey(today, { day: "numeric", month: "long", year: "numeric" });
-  $("students").replaceChildren(...record.students.map(studentRow));
-  refresh();
 }
 
 function studentRow(student) {
@@ -101,115 +98,181 @@ function studentRow(student) {
   return row;
 }
 
-function refresh(saveWorked = true) {
+function statusLine() {
+  if (!record) return "Could not load this day's attendance. Close the page and open it again.";
+  if (saveFailed) return "Could not save. Check that the phone has free storage and is not in private browsing, then tap Save changes.";
+  if (dirty && openDate !== today) return "Changes not saved yet.";
+  if (record.savedAt) return `Saved ${savedTime(record.savedAt)}`;
+  return openDate === today
+    ? "Nothing marked yet. Each tap is saved automatically."
+    : "No attendance saved for this day. Mark it, then tap Save changes.";
+}
+
+function refresh() {
+  $("saved").textContent = statusLine();
+  $("saved").classList.toggle("error", !record || saveFailed);
+  $("all-present").disabled = !record;
+
+  const needsSave = dirty && (openDate !== today || saveFailed);
+  $("save").hidden = !needsSave;
+  $("share").hidden = needsSave;
+  $("share").disabled = true;
+  $("counts").textContent = "";
+  if (!record) return;
+
   const statusByRoll = new Map(record.students.map((s) => [String(s.roll), s.status]));
   for (const button of $("students").querySelectorAll("button")) {
     button.setAttribute("aria-pressed", statusByRoll.get(button.dataset.roll) === button.dataset.status);
   }
-  const present = withStatus(record, "present").length;
-  const absent = withStatus(record, "absent").length;
+  const present = withStatus("present").length;
+  const absent = withStatus("absent").length;
   const unmarked = record.students.length - present - absent;
   $("counts").textContent = `${present} present, ${absent} absent` + (unmarked ? `, ${unmarked} not marked` : "");
   $("share").disabled = present + absent === 0;
-  $("saved").classList.toggle("error", !saveWorked);
-  $("saved").textContent = !saveWorked
-    ? "Could not save on this phone. Private browsing or full storage can cause this."
-    : record.savedAt ? `Saved ${savedTime(record.savedAt)}` : "Nothing marked yet. Each tap is saved automatically.";
 }
 
-// If the page was left open past midnight, move to the new day.
-function dayChanged() {
-  if (dateKey(new Date()) === today) return false;
-  startDay();
-  return true;
+// ---------- Marking and saving ----------
+
+// Today saves on every tap. Past days wait for "Save changes", so a stray tap can't alter them.
+function changed() {
+  dirty = true;
+  if (openDate === today) saveOpenDay();
+  refresh();
+}
+
+function saveOpenDay() {
+  const date = openDate;
+  const rec = record;
+  const students = rec.students.map((s) => ({ ...s }));
+  saving = saving.then(async () => {
+    let saved = null;
+    try {
+      saved = await Store.save(date, students);
+    } catch (error) {
+      console.error(error);
+    }
+    if (record !== rec) return;
+    saveFailed = !saved;
+    if (saved) {
+      rec.savedAt = saved.savedAt;
+      dirty = rec.students.some((s, i) => s.status !== students[i].status); // tapped again while saving
+    }
+    refresh();
+  });
 }
 
 $("students").addEventListener("click", (event) => {
   const button = event.target.closest("button");
-  if (!button || dayChanged()) return;
-  record.students.find((s) => String(s.roll) === button.dataset.roll).status = button.dataset.status;
-  refresh(save());
+  if (!button || dayChanged() || !record) return;
+  const student = record.students.find((s) => String(s.roll) === button.dataset.roll);
+  if (student.status === button.dataset.status) return;
+  student.status = button.dataset.status;
+  changed();
 });
 
 $("all-present").addEventListener("click", () => {
-  if (dayChanged()) return;
-  const absent = withStatus(record, "absent").length;
+  if (dayChanged() || !record) return;
+  const absent = withStatus("absent").length;
   if (absent && !confirm(`Mark everyone present? This clears ${absent} marked absent.`)) return;
   for (const s of record.students) s.status = "present";
-  refresh(save());
+  changed();
+});
+
+$("save").addEventListener("click", saveOpenDay);
+$("back-to-today").addEventListener("click", () => {
+  dayChanged();
+  openDay(today);
 });
 
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) dayChanged();
 });
+window.addEventListener("beforeunload", (event) => {
+  if (dirty) event.preventDefault();
+});
 
 // ---------- Share ----------
 
-function shareText(key, rec) {
+function shareText() {
   const section = (title, list) =>
     `${title} (${list.length}):\n${list.map((s) => `${s.roll}. ${s.name}`).join("\n") || "None"}`;
   const parts = [
-    `Attendance: ${longDate(key)}`,
-    section("Present", withStatus(rec, "present")),
-    section("Absent", withStatus(rec, "absent")),
+    `Attendance: ${longDate(openDate)}`,
+    section("Present", withStatus("present")),
+    section("Absent", withStatus("absent")),
   ];
-  const unmarked = withStatus(rec, null);
+  const unmarked = withStatus(null);
   if (unmarked.length) parts.push(section("Not marked", unmarked));
   return parts.join("\n\n");
 }
 
 $("share").addEventListener("click", () => {
-  if (dayChanged()) return;
-  window.open("https://wa.me/?text=" + encodeURIComponent(shareText(today, record)), "_blank", "noopener");
+  if (dayChanged() || !record) return;
+  window.open("https://wa.me/?text=" + encodeURIComponent(shareText()), "_blank", "noopener");
 });
 
-// ---------- Past days ----------
+// ---------- Calendar ----------
 
-function showDates() {
-  $("history-title").textContent = "Past days";
-  $("history-back").hidden = true;
-  const dates = savedDates().filter((key) => key !== today);
-  $("history-body").replaceChildren(
-    ...(dates.length ? dates.map(dateRow) : [el("p", "note", "No past days yet. Today's attendance will be listed here from tomorrow.")])
-  );
-}
+let shownMonth; // "YYYY-MM"
 
-function dateRow(key) {
-  const rec = load(key);
-  const button = el("button", "date-row", longDate(key));
-  button.type = "button";
-  button.append(el("small", "", `${withStatus(rec, "present").length} present, ${withStatus(rec, "absent").length} absent`));
-  button.addEventListener("click", () => showDay(key));
-  return button;
-}
-
-function showDay(key) {
-  const rec = load(key);
-  $("history-title").textContent = longDate(key);
-  $("history-back").hidden = false;
-  const nodes = [el("p", "note", `Saved ${savedTime(rec.savedAt)}`)];
-  for (const [status, title] of [["absent", "Absent"], ["present", "Present"], [null, "Not marked"]]) {
-    const list = withStatus(rec, status);
-    if (status === null && !list.length) continue;
-    nodes.push(el("h3", status || "", `${title} (${list.length})`));
-    const ul = el("ul");
-    for (const s of list) {
-      const li = el("li");
-      li.append(el("span", "roll", s.roll), el("span", "", s.name));
-      ul.append(li);
-    }
-    nodes.push(list.length ? ul : el("p", "note", "None"));
+async function showMonth(month) {
+  shownMonth = month;
+  $("month").textContent = formatKey(`${month}-01`, { month: "long", year: "numeric" });
+  $("next-month").disabled = month >= today.slice(0, 7);
+  drawDays(month, new Set());
+  let saved;
+  try {
+    saved = new Set(await Store.savedDates(month));
+  } catch (error) {
+    console.error(error);
   }
-  $("history-body").replaceChildren(...nodes);
-  $("history").scrollTop = 0;
+  if (shownMonth !== month) return; // an arrow was tapped while this loaded
+  $("calendar-note").classList.toggle("error", !saved);
+  if (!saved) {
+    $("calendar-note").textContent = "Could not load which days are saved.";
+    return;
+  }
+  $("calendar-note").replaceChildren(el("span", "dot"), "Attendance saved");
+  drawDays(month, saved);
 }
 
-$("open-history").addEventListener("click", () => {
-  dayChanged();
-  showDates();
-  $("history").showModal();
-});
-$("history-back").addEventListener("click", showDates);
-$("history-close").addEventListener("click", () => $("history").close());
+function drawDays(month, saved) {
+  const [y, m] = month.split("-").map(Number);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const buttons = [];
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = `${month}-${pad(d)}`;
+    const button = el("button", "", d);
+    button.type = "button";
+    button.dataset.date = key;
+    button.disabled = key > today;
+    button.classList.toggle("saved", saved.has(key));
+    button.classList.toggle("open", key === openDate);
+    if (key === today) button.setAttribute("aria-current", "date");
+    button.setAttribute("aria-label", longDate(key) + (saved.has(key) ? ", attendance saved" : ""));
+    buttons.push(button);
+  }
+  buttons[0].style.gridColumnStart = new Date(y, m - 1, 1).getDay() + 1;
+  $("days").replaceChildren(...buttons);
+}
 
-startDay();
+function moveMonth(step) {
+  const [y, m] = shownMonth.split("-").map(Number);
+  showMonth(dateKey(new Date(y, m - 1 + step, 1)).slice(0, 7));
+}
+
+$("open-calendar").addEventListener("click", () => {
+  dayChanged();
+  showMonth(openDate.slice(0, 7));
+  $("calendar").showModal();
+});
+$("prev-month").addEventListener("click", () => moveMonth(-1));
+$("next-month").addEventListener("click", () => moveMonth(1));
+$("close-calendar").addEventListener("click", () => $("calendar").close());
+$("days").addEventListener("click", async (event) => {
+  const button = event.target.closest("button");
+  if (button && (await openDay(button.dataset.date))) $("calendar").close();
+});
+
+today = dateKey(new Date());
+openDay(today);

@@ -9,8 +9,14 @@
 </head>
 <body>
   <header>
-    <h1><span id="day"></span><span id="date"></span></h1>
-    <button id="open-history" type="button">Past days</button>
+    <div class="top-bar">
+      <h1><span id="day"></span><span id="date"></span></h1>
+      <button id="open-calendar" type="button">Calendar</button>
+    </div>
+    <div id="past-bar" hidden>
+      <span>You're viewing a past day</span>
+      <button id="back-to-today" type="button">Back to today</button>
+    </div>
   </header>
 
   <main>
@@ -21,19 +27,26 @@
 
   <footer>
     <p id="counts"></p>
+    <button id="save" type="button" hidden>Save changes</button>
     <button id="share" type="button">Share</button>
   </footer>
 
-  <dialog id="history" aria-labelledby="history-title">
-    <div class="dialog-bar">
-      <button id="history-back" type="button" hidden>Back</button>
-      <h2 id="history-title">Past days</h2>
-      <button id="history-close" type="button">Close</button>
+  <dialog id="calendar" aria-labelledby="month">
+    <div class="month-bar">
+      <button id="prev-month" type="button" aria-label="Previous month">&#8592;</button>
+      <h2 id="month" aria-live="polite"></h2>
+      <button id="next-month" type="button" aria-label="Next month">&#8594;</button>
     </div>
-    <div id="history-body"></div>
+    <div class="weekdays" aria-hidden="true">
+      <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+    </div>
+    <div id="days"></div>
+    <p id="calendar-note"></p>
+    <button id="close-calendar" type="button">Close</button>
   </dialog>
 
   <script src="students.js"></script>
+  <script src="storage.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
