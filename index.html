@@ -20,28 +20,37 @@
   </header>
 
   <main>
-    <button id="all-present" type="button">All present</button>
-    <p id="saved" role="status"></p>
-    <ol id="students"></ol>
+    <section id="attendance">
+      <button id="all-present" type="button">All present</button>
+      <p id="saved" role="status"></p>
+      <ol id="students"></ol>
+    </section>
+    <section id="no-class" hidden>
+      <h2>No class today</h2>
+      <p>Tap a weekday to see or edit its attendance.</p>
+      <!-- On weekends app.js moves the calendar here -->
+    </section>
   </main>
 
-  <footer>
+  <footer id="actions">
     <p id="counts"></p>
     <button id="save" type="button" hidden>Save changes</button>
     <button id="share" type="button">Share</button>
   </footer>
 
   <dialog id="calendar" aria-labelledby="month">
-    <div class="month-bar">
-      <button id="prev-month" type="button" aria-label="Previous month">&#8592;</button>
-      <h2 id="month" aria-live="polite"></h2>
-      <button id="next-month" type="button" aria-label="Next month">&#8594;</button>
+    <div id="calendar-panel">
+      <div class="month-bar">
+        <button id="prev-month" type="button" aria-label="Previous month">&#8592;</button>
+        <h2 id="month" aria-live="polite"></h2>
+        <button id="next-month" type="button" aria-label="Next month">&#8594;</button>
+      </div>
+      <div class="weekdays" aria-hidden="true">
+        <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+      </div>
+      <div id="days"></div>
+      <p id="calendar-note"></p>
     </div>
-    <div class="weekdays" aria-hidden="true">
-      <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
-    </div>
-    <div id="days"></div>
-    <p id="calendar-note"></p>
     <button id="close-calendar" type="button">Close</button>
   </dialog>
 

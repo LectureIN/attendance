@@ -77,6 +77,10 @@ main { padding: 16px; }
 #students .present[aria-pressed="true"] { background: var(--present); border-color: var(--present); color: #fff; }
 #students .absent[aria-pressed="true"] { background: var(--absent); border-color: var(--absent); color: #fff; }
 
+/* Weekend */
+#no-class > h2 { font-size: 24px; }
+#no-class > p { padding: 4px 0 20px; color: var(--muted); }
+
 /* Bottom bar */
 footer {
   position: sticky;

@@ -21,6 +21,11 @@ const weekday = (key) => formatKey(key, { weekday: "long" });
 const dayMonthYear = (key) => formatKey(key, { day: "numeric", month: "long", year: "numeric" });
 const longDate = (key) => `${weekday(key)}, ${dayMonthYear(key)}`;
 
+function isWeekend(key) {
+  const [y, m, d] = key.split("-").map(Number);
+  return [0, 6].includes(new Date(y, m - 1, d).getDay()); // Sunday, Saturday
+}
+
 const savedTime = (iso) =>
   new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -46,10 +51,12 @@ async function openDay(date) {
   record = null;
   dirty = saveFailed = false;
   let loaded = null;
-  try {
-    loaded = buildRecord(date, await Store.load(date));
-  } catch (error) {
-    console.error(error);
+  if (!isWeekend(date)) {
+    try {
+      loaded = buildRecord(date, await Store.load(date));
+    } catch (error) {
+      console.error(error);
+    }
   }
   if (openDate !== date) return true; // another day was opened while this one loaded
   record = loaded;
@@ -58,8 +65,21 @@ async function openDay(date) {
   $("past-bar").hidden = date === today;
   $("students").replaceChildren(...(record ? record.students.map(studentRow) : []));
   window.scrollTo(0, 0);
+  showNoClass(isWeekend(date));
   refresh();
   return true;
+}
+
+// On a weekend the calendar sits in the page, in place of the attendance list.
+function showNoClass(noClass) {
+  $("attendance").hidden = noClass;
+  $("actions").hidden = noClass;
+  $("open-calendar").hidden = noClass;
+  $("no-class").hidden = !noClass;
+  if (!noClass) return;
+  $("calendar").close();
+  $("no-class").append($("calendar-panel"));
+  showMonth(openDate.slice(0, 7));
 }
 
 // If the page was left open past midnight, move on to the new day.
@@ -245,7 +265,7 @@ function drawDays(month, saved) {
     const button = el("button", "", d);
     button.type = "button";
     button.dataset.date = key;
-    button.disabled = key > today;
+    button.disabled = key > today || isWeekend(key);
     button.classList.toggle("saved", saved.has(key));
     button.classList.toggle("open", key === openDate);
     if (key === today) button.setAttribute("aria-current", "date");
@@ -263,6 +283,8 @@ function moveMonth(step) {
 
 $("open-calendar").addEventListener("click", () => {
   dayChanged();
+  if (isWeekend(openDate)) return; // the calendar is already on the page
+  $("calendar").prepend($("calendar-panel"));
   showMonth(openDate.slice(0, 7));
   $("calendar").showModal();
 });
