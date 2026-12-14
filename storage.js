@@ -1,27 +1,14 @@
 // The only file that knows where attendance is kept: a Supabase table called
-// attendance_days, with one row per day (see supabase-setup.sql).
+// attendance_days, with one row per teacher per day (see supabase-setup.sql).
+// The database fills in which teacher a row belongs to from the login, and only
+// ever returns that teacher's rows.
 //
 // Dates are "YYYY-MM-DD". A record is { savedAt: ISO time, students: [{ roll, name, status }] },
 // where status is "present", "absent" or null (not marked).
 // All three functions are async and must throw if they fail, so the app can tell
 // "nothing saved" apart from "could not reach the saved data".
 const Store = (() => {
-  const PROJECT_URL = "https://fugcasgbvfioctniimns.supabase.co";
-  // The publishable key is meant to be visible in web pages. What it can do is
-  // decided by the table's access rules. Never put the secret key here.
-  const PUBLISHABLE_KEY = "sb_publishable_LBFOK7JacQy_H9X3duIdzQ_yaJQz-ld";
-
-  async function request(query, options = {}) {
-    const response = await fetch(`${PROJECT_URL}/rest/v1/attendance_days?${query}`, {
-      ...options,
-      headers: { apikey: PUBLISHABLE_KEY, ...options.headers },
-      cache: "no-store",
-      signal: AbortSignal.timeout(15000), // give up after 15 seconds on a bad connection
-    });
-    if (!response.ok) throw new Error(`Supabase error ${response.status}: ${await response.text()}`);
-    return response.json();
-  }
-
+  const request = (query, options) => Auth.request(`/rest/v1/attendance_days?${query}`, options);
   const toRecord = (row) => ({ savedAt: row.saved_at, students: row.students });
 
   return {
@@ -33,12 +20,9 @@ const Store = (() => {
 
     // Saves one day, replacing what was there. Returns the saved record.
     async save(date, students) {
-      const rows = await request("on_conflict=day&select=saved_at,students", {
+      const rows = await request("on_conflict=teacher_id,day&select=saved_at,students", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Prefer: "resolution=merge-duplicates,return=representation",
-        },
+        headers: { Prefer: "resolution=merge-duplicates,return=representation" },
         body: JSON.stringify({ day: date, saved_at: new Date().toISOString(), students }),
         keepalive: true, // let the save finish even if the page is closed
       });

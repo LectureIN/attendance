@@ -35,6 +35,26 @@ button {
 }
 button:focus-visible { outline: 3px solid #6f9bea; outline-offset: 2px; }
 
+/* Login */
+#login { padding: 15vh 24px 24px; }
+#login h1 { margin-bottom: 24px; font-size: 28px; }
+#login label { display: block; margin-bottom: 6px; font-weight: 600; }
+#login input {
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 16px;
+  padding: 0 12px;
+  border: 1px solid #8792ab;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+#login input:focus-visible { outline: 3px solid #6f9bea; outline-offset: 1px; }
+#login-message { color: var(--absent); font-weight: 600; }
+#login-message:not(:empty) { margin-bottom: 16px; }
+#log-in { width: 100%; min-height: 52px; background: var(--ink); border-color: var(--ink); color: #fff; }
+
 /* Top bar */
 header {
   position: sticky;
@@ -55,6 +75,8 @@ h1 { font-size: 22px; line-height: 1.2; }
 h1 span { display: block; }
 #date { font-size: 15px; font-weight: 400; }
 header button { flex: none; background: transparent; border-color: #8792ab; color: #fff; }
+.top-buttons { display: flex; flex: none; gap: 8px; }
+.top-buttons button { padding: 0 12px; font-size: 15px; }
 #past-bar { padding-block: 6px; background: #fbe7b2; color: var(--ink); font-size: 14px; }
 #past-bar button { border-color: var(--ink); color: var(--ink); }
 

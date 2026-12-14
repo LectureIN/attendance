@@ -8,35 +8,52 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <div class="top-bar">
-      <h1><span id="day"></span><span id="date"></span></h1>
-      <button id="open-calendar" type="button">Calendar</button>
-    </div>
-    <div id="past-bar" hidden>
-      <span>You're viewing a past day</span>
-      <button id="back-to-today" type="button">Back to today</button>
-    </div>
-  </header>
-
-  <main>
-    <section id="attendance">
-      <button id="all-present" type="button">All present</button>
-      <p id="saved" role="status"></p>
-      <ol id="students"></ol>
-    </section>
-    <section id="no-class" hidden>
-      <h2>No class today</h2>
-      <p>Tap a weekday to see or edit its attendance.</p>
-      <!-- On weekends app.js moves the calendar here -->
-    </section>
+  <main id="login" hidden>
+    <h1>Attendance</h1>
+    <form id="login-form" method="post">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="username" autocapitalize="none" required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <p id="login-message" role="alert"></p>
+      <button id="log-in" type="submit">Log in</button>
+    </form>
   </main>
 
-  <footer id="actions">
-    <p id="counts"></p>
-    <button id="save" type="button" hidden>Save changes</button>
-    <button id="share" type="button">Share</button>
-  </footer>
+  <div id="app" hidden>
+    <header>
+      <div class="top-bar">
+        <h1><span id="day"></span><span id="date"></span></h1>
+        <div class="top-buttons">
+          <button id="open-calendar" type="button">Calendar</button>
+          <button id="log-out" type="button">Log out</button>
+        </div>
+      </div>
+      <div id="past-bar" hidden>
+        <span>You're viewing a past day</span>
+        <button id="back-to-today" type="button">Back to today</button>
+      </div>
+    </header>
+
+    <main>
+      <section id="attendance">
+        <button id="all-present" type="button">All present</button>
+        <p id="saved" role="status"></p>
+        <ol id="students"></ol>
+      </section>
+      <section id="no-class" hidden>
+        <h2>No class today</h2>
+        <p>Tap a weekday to see or edit its attendance.</p>
+        <!-- On weekends app.js moves the calendar here -->
+      </section>
+    </main>
+
+    <footer id="actions">
+      <p id="counts"></p>
+      <button id="save" type="button" hidden>Save changes</button>
+      <button id="share" type="button">Share</button>
+    </footer>
+  </div>
 
   <dialog id="calendar" aria-labelledby="month">
     <div id="calendar-panel">
@@ -55,6 +72,7 @@
   </dialog>
 
   <script src="students.js"></script>
+  <script src="auth.js"></script>
   <script src="storage.js"></script>
   <script src="app.js"></script>
 </body>

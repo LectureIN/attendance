@@ -85,6 +85,7 @@ function showNoClass(noClass) {
 // If the page was left open past midnight, move on to the new day.
 // A past day that is open stays open.
 function dayChanged() {
+  if ($("app").hidden) return false; // on the login screen
   const now = dateKey(new Date());
   if (now === today) return false;
   const wasOnToday = openDate === today;
@@ -119,8 +120,8 @@ function studentRow(student) {
 }
 
 function statusLine() {
-  if (!record) return "Could not load this day's attendance. Close the page and open it again.";
-  if (saveFailed) return "Could not save. Check that the phone has free storage and is not in private browsing, then tap Save changes.";
+  if (!record) return "Could not load this day's attendance. Check your internet connection, then open the day again.";
+  if (saveFailed) return "Could not save. Check your internet connection, then tap Save changes.";
   if (dirty && openDate !== today) return "Changes not saved yet.";
   if (record.savedAt) return `Saved ${savedTime(record.savedAt)}`;
   return openDate === today
@@ -249,7 +250,7 @@ async function showMonth(month) {
   if (shownMonth !== month) return; // an arrow was tapped while this loaded
   $("calendar-note").classList.toggle("error", !saved);
   if (!saved) {
-    $("calendar-note").textContent = "Could not load which days are saved.";
+    $("calendar-note").textContent = "Could not load which days are saved. Check your internet connection.";
     return;
   }
   $("calendar-note").replaceChildren(el("span", "dot"), "Attendance saved");
@@ -296,5 +297,58 @@ $("days").addEventListener("click", async (event) => {
   if (button && (await openDay(button.dataset.date))) $("calendar").close();
 });
 
-today = dateKey(new Date());
-openDay(today);
+// ---------- Login and log out ----------
+
+let recordOwner = null; // the teacher whose attendance is on screen
+
+function showLogin(message = "") {
+  $("calendar").close();
+  $("app").hidden = true;
+  $("login").hidden = false;
+  $("login-message").textContent = message;
+}
+
+// Clears everything on screen, so the next person on this phone sees nothing.
+function clearApp() {
+  openDate = shownMonth = record = recordOwner = null;
+  dirty = saveFailed = false;
+  for (const id of ["day", "date", "saved", "counts", "students", "month", "days"]) $(id).replaceChildren();
+}
+
+function showApp() {
+  $("login").hidden = true;
+  $("app").hidden = false;
+  // If the login ran out before a change was saved, the same teacher gets it back.
+  if (dirty && record && recordOwner === Auth.userId()) return refresh();
+  clearApp();
+  recordOwner = Auth.userId();
+  today = dateKey(new Date());
+  openDay(today);
+}
+
+$("login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  $("log-in").disabled = true;
+  $("login-message").textContent = "";
+  const problem = await Auth.logIn($("email").value.trim(), $("password").value);
+  $("log-in").disabled = false;
+  if (problem) {
+    $("login-message").textContent = problem;
+    return;
+  }
+  $("login-form").reset();
+  showApp();
+});
+
+$("log-out").addEventListener("click", async () => {
+  await saving;
+  if (dirty && !confirm("Log out without saving your changes?")) return;
+  await Auth.logOut();
+  clearApp();
+  showLogin();
+});
+
+Auth.whenEnded(() => showLogin("Please log in again."));
+
+if (Auth.userId()) showApp();
+else showLogin();
