@@ -6,6 +6,7 @@ let openClass = null;           // the class on screen: { id, name, students }, 
 let today;                     // "YYYY-MM-DD" in the phone's own time zone
 let openDate;                   // the day on screen: today or a past day
 let record = null;              // attendance for openDate, or null if it could not be loaded
+let loading = false;            // a day is being fetched: the list is empty and can't be marked
 let dirty = false;              // there are changes that are not saved yet
 let saveFailed = false;
 let saving = Promise.resolve(); // saves run one after another, in the order they were made
@@ -58,9 +59,7 @@ async function mayLeaveDay() {
 async function openDay(date) {
   if (!(await mayLeaveDay())) return false;
   const cls = openClass;
-  openDate = date;
-  record = null;
-  saveFailed = false;
+  showLoading(date);
   let loaded = null;
   if (!isWeekend(date)) {
     try {
@@ -70,15 +69,31 @@ async function openDay(date) {
     }
   }
   if (openDate !== date || openClass !== cls) return true; // something else was opened while this loaded
+  loading = false;
   record = loaded;
-  $("day").textContent = weekday(date);
-  $("date").textContent = dayMonthYear(date);
-  $("past-bar").hidden = date === today;
   $("students").replaceChildren(...(record ? record.students.map(studentRow) : []));
-  window.scrollTo(0, 0);
   showNoClass(isWeekend(date));
   refresh();
   return true;
+}
+
+// Straight away, before anything is fetched: the new day's heading, an empty
+// list and "Loading…". So the old class's or day's names never show under the
+// new heading, and nothing can be marked until the new list arrives.
+function showLoading(date) {
+  $("calendar").close();
+  openDate = date;
+  record = null;
+  saveFailed = false;
+  loading = !isWeekend(date);
+  $("day").textContent = weekday(date);
+  $("date").textContent = dayMonthYear(date);
+  $("past-bar").hidden = date === today;
+  $("students").replaceChildren();
+  $("days").replaceChildren(); // the weekend calendar may still show the old class's dots
+  $("calendar-note").replaceChildren();
+  window.scrollTo(0, 0);
+  refresh();
 }
 
 // On a weekend the calendar sits in the page, in place of the attendance list.
@@ -131,6 +146,7 @@ function studentRow(student) {
 }
 
 function statusLine() {
+  if (loading) return "Loading attendance…";
   if (!record) return "Could not load this day's attendance. Check your internet connection, then open the day again.";
   if (!record.students.length) return "This class has no students yet.";
   if (saveFailed) return "Could not save. Check your internet connection, then tap Save changes.";
@@ -143,7 +159,8 @@ function statusLine() {
 
 function refresh() {
   $("saved").textContent = statusLine();
-  $("saved").classList.toggle("error", !record || saveFailed);
+  $("saved").classList.toggle("error", !loading && (!record || saveFailed));
+  $("saved").classList.toggle("loading", loading);
   $("all-present").disabled = !record || !record.students.length;
 
   const needsSave = dirty && (openDate !== today || saveFailed);
@@ -390,10 +407,10 @@ async function showClass(id) {
     return showHome(cls || !classList ? `Could not open ${cls ? cls.name : "the class"}. Check your internet connection, then try again.` : "");
   }
   openClass = { ...cls, students };
-  openDate = record = null;
   $("class-name").textContent = cls.name;
-  showPage("class");
   today = dateKey(new Date());
+  showLoading(today); // clear the last class's list before the page appears
+  showPage("class");
   openDay(today);
 }
 
@@ -448,7 +465,7 @@ function showLogin(message = "") {
 function clearApp() {
   pageChange++;
   openClass = classList = openDate = shownMonth = record = recordOwner = null;
-  dirty = saveFailed = false;
+  dirty = saveFailed = loading = false;
   for (const id of ["hello", "classes", "classes-message", "class-name", "day", "date", "saved", "counts", "students", "month", "days"]) {
     $(id).replaceChildren();
   }

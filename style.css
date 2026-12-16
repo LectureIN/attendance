@@ -93,6 +93,19 @@ main { padding: 16px; }
 #all-present { width: 100%; min-height: 52px; background: var(--present); border-color: var(--present); color: #fff; }
 #saved { padding: 10px 0; color: var(--muted); font-size: 14px; }
 #saved.error { color: var(--absent); font-weight: 600; }
+#saved.loading::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  vertical-align: -1px;
+  border: 2px solid var(--line);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 
 #students li {
   display: flex;
