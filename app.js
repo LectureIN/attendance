@@ -1,6 +1,9 @@
 const $ = (id) => document.getElementById(id);
 
-let today;                      // "YYYY-MM-DD" in the phone's own time zone
+const TEACHER_NAME = "Teacher"; // placeholder until teachers' names are stored
+
+let openClass = null;           // the class on screen: { id, name, students }, or null on the home page
+let today;                     // "YYYY-MM-DD" in the phone's own time zone
 let openDate;                   // the day on screen: today or a past day
 let record = null;              // attendance for openDate, or null if it could not be loaded
 let dirty = false;              // there are changes that are not saved yet
@@ -31,34 +34,42 @@ const savedTime = (iso) =>
 
 // ---------- Opening a day ----------
 
-// Past days keep the names they were saved with. Today follows students.js.
+// Past days keep the names they were saved with. Today follows the class's student list.
 function buildRecord(date, saved) {
   if (saved && date !== today) return saved;
   const marks = new Map((saved ? saved.students : []).map((s) => [s.roll, s.status]));
   return {
     savedAt: saved ? saved.savedAt : null,
-    students: [...STUDENTS]
+    students: [...openClass.students]
       .sort((a, b) => a.roll - b.roll)
       .map((s) => ({ ...s, status: marks.get(s.roll) || null })),
   };
 }
 
-// Returns false if the teacher chose to stay and keep unsaved changes.
-async function openDay(date) {
+// Waits for saves to finish. Returns false if the teacher chose to stay and keep unsaved changes.
+async function mayLeaveDay() {
   await saving;
   if (dirty && !confirm(`Leave without saving your changes to ${longDate(openDate)}?`)) return false;
+  dirty = false;
+  return true;
+}
+
+// Returns false if the teacher chose to stay and keep unsaved changes.
+async function openDay(date) {
+  if (!(await mayLeaveDay())) return false;
+  const cls = openClass;
   openDate = date;
   record = null;
-  dirty = saveFailed = false;
+  saveFailed = false;
   let loaded = null;
   if (!isWeekend(date)) {
     try {
-      loaded = buildRecord(date, await Store.load(date));
+      loaded = buildRecord(date, await Store.load(cls.id, date));
     } catch (error) {
       console.error(error);
     }
   }
-  if (openDate !== date) return true; // another day was opened while this one loaded
+  if (openDate !== date || openClass !== cls) return true; // something else was opened while this loaded
   record = loaded;
   $("day").textContent = weekday(date);
   $("date").textContent = dayMonthYear(date);
@@ -85,7 +96,7 @@ function showNoClass(noClass) {
 // If the page was left open past midnight, move on to the new day.
 // A past day that is open stays open.
 function dayChanged() {
-  if ($("app").hidden) return false; // on the login screen
+  if ($("app").hidden || !openClass) return false; // on the login screen or the home page
   const now = dateKey(new Date());
   if (now === today) return false;
   const wasOnToday = openDate === today;
@@ -121,6 +132,7 @@ function studentRow(student) {
 
 function statusLine() {
   if (!record) return "Could not load this day's attendance. Check your internet connection, then open the day again.";
+  if (!record.students.length) return "This class has no students yet.";
   if (saveFailed) return "Could not save. Check your internet connection, then tap Save changes.";
   if (dirty && openDate !== today) return "Changes not saved yet.";
   if (record.savedAt) return `Saved ${savedTime(record.savedAt)}`;
@@ -132,7 +144,7 @@ function statusLine() {
 function refresh() {
   $("saved").textContent = statusLine();
   $("saved").classList.toggle("error", !record || saveFailed);
-  $("all-present").disabled = !record;
+  $("all-present").disabled = !record || !record.students.length;
 
   const needsSave = dirty && (openDate !== today || saveFailed);
   $("save").hidden = !needsSave;
@@ -162,13 +174,14 @@ function changed() {
 }
 
 function saveOpenDay() {
+  const classId = openClass.id;
   const date = openDate;
   const rec = record;
   const students = rec.students.map((s) => ({ ...s }));
   saving = saving.then(async () => {
     let saved = null;
     try {
-      saved = await Store.save(date, students);
+      saved = await Store.save(classId, date, students);
     } catch (error) {
       console.error(error);
     }
@@ -218,7 +231,7 @@ function shareText() {
   const section = (title, list) =>
     `${title} (${list.length}):\n${list.map((s) => `${s.roll}. ${s.name}`).join("\n") || "None"}`;
   const parts = [
-    `Attendance: ${longDate(openDate)}`,
+    `${openClass.name} attendance: ${longDate(openDate)}`,
     section("Present", withStatus("present")),
     section("Absent", withStatus("absent")),
   ];
@@ -237,17 +250,18 @@ $("share").addEventListener("click", () => {
 let shownMonth; // "YYYY-MM"
 
 async function showMonth(month) {
+  const cls = openClass;
   shownMonth = month;
   $("month").textContent = formatKey(`${month}-01`, { month: "long", year: "numeric" });
   $("next-month").disabled = month >= today.slice(0, 7);
   drawDays(month, new Set());
   let saved;
   try {
-    saved = new Set(await Store.savedDates(month));
+    saved = new Set(await Store.savedDates(cls.id, month));
   } catch (error) {
     console.error(error);
   }
-  if (shownMonth !== month) return; // an arrow was tapped while this loaded
+  if (shownMonth !== month || openClass !== cls) return; // something else was opened while this loaded
   $("calendar-note").classList.toggle("error", !saved);
   if (!saved) {
     $("calendar-note").textContent = "Could not load which days are saved. Check your internet connection.";
@@ -297,6 +311,127 @@ $("days").addEventListener("click", async (event) => {
   if (button && (await openDay(button.dataset.date))) $("calendar").close();
 });
 
+// ---------- Home page and classes ----------
+// Which page shows comes from the address: "#class=<id>" is a class, no "#" is the
+// home page. So the phone's back button and reloading the page both work.
+
+let classList = null; // the teacher's classes, once loaded: [{ id, name }]
+let pageChange = 0;   // counts page changes, so a slow load can't show an old page
+
+const classFromUrl = () => new URLSearchParams(location.hash.slice(1)).get("class");
+const homeUrl = () => location.pathname + location.search;
+
+function showPage(page) {
+  $("calendar").close();
+  $("home").hidden = page !== "home";
+  $("class-page").hidden = page !== "class";
+  window.scrollTo(0, 0);
+}
+
+function classesMessage(text, isError = false) {
+  $("classes-message").textContent = text;
+  $("classes-message").classList.toggle("error", isError);
+}
+
+function classRow(cls, index) {
+  const button = el("button");
+  button.type = "button";
+  button.dataset.id = cls.id;
+  button.append(el("span", "number", `${index + 1}.`), el("span", "", cls.name));
+  const row = el("li");
+  row.append(button);
+  return row;
+}
+
+function drawClasses(message, isError) {
+  $("classes").replaceChildren(...(classList || []).map(classRow));
+  classesMessage(message || (classList && !classList.length ? "No classes yet." : ""), isError);
+}
+
+async function showHome(message = "") {
+  const change = ++pageChange;
+  openClass = openDate = record = shownMonth = null;
+  $("hello").textContent = `Hello, ${TEACHER_NAME}`;
+  $("retry-classes").hidden = true;
+  drawClasses(message || (classList ? "" : "Loading your classes…"), Boolean(message));
+  showPage("home");
+  let list = null;
+  try {
+    list = await Store.classes();
+  } catch (error) {
+    console.error(error);
+  }
+  if (change !== pageChange) return;
+  if (!list) {
+    $("retry-classes").hidden = false;
+    return drawClasses(message || "Could not load your classes. Check your internet connection.", true);
+  }
+  classList = list;
+  drawClasses(message, Boolean(message));
+}
+
+async function showClass(id) {
+  const change = ++pageChange;
+  if ($("home").hidden) showPage("home"); // opened from a link: show something while it loads
+  classesMessage("Opening class…");
+  let cls = null;
+  let students = null;
+  try {
+    if (!classList) classList = await Store.classes();
+    cls = classList.find((c) => c.id === id);
+    if (cls) students = await Store.students(id);
+  } catch (error) {
+    console.error(error);
+  }
+  if (change !== pageChange) return;
+  if (!students) {
+    // Not one of this teacher's classes, or the internet is down: go home instead.
+    history.replaceState(null, "", homeUrl());
+    return showHome(cls || !classList ? `Could not open ${cls ? cls.name : "the class"}. Check your internet connection, then try again.` : "");
+  }
+  openClass = { ...cls, students };
+  openDate = record = null;
+  $("class-name").textContent = cls.name;
+  showPage("class");
+  today = dateKey(new Date());
+  openDay(today);
+}
+
+async function showRoute() {
+  const id = classFromUrl();
+  if (openClass && id === openClass.id) return;
+  if (openClass && !(await mayLeaveDay())) {
+    // The phone's back button already changed the address: put it back.
+    history.pushState({ fromHome: true }, "", `#class=${openClass.id}`);
+    return;
+  }
+  if (id) showClass(id);
+  else showHome();
+}
+
+window.addEventListener("popstate", () => {
+  if (!$("app").hidden) showRoute();
+});
+
+$("classes").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  history.pushState({ fromHome: true }, "", `#class=${button.dataset.id}`);
+  showRoute();
+});
+
+$("to-classes").addEventListener("click", async () => {
+  if (!(await mayLeaveDay())) return;
+  if (history.state && history.state.fromHome) {
+    history.back(); // the same as the phone's back button
+  } else {
+    history.replaceState(null, "", homeUrl());
+    showRoute();
+  }
+});
+
+$("retry-classes").addEventListener("click", () => showHome());
+
 // ---------- Login and log out ----------
 
 let recordOwner = null; // the teacher whose attendance is on screen
@@ -311,9 +446,12 @@ function showLogin(message = "") {
 
 // Clears everything on screen, so the next person on this phone sees nothing.
 function clearApp() {
-  openDate = shownMonth = record = recordOwner = null;
+  pageChange++;
+  openClass = classList = openDate = shownMonth = record = recordOwner = null;
   dirty = saveFailed = false;
-  for (const id of ["day", "date", "saved", "counts", "students", "month", "days"]) $(id).replaceChildren();
+  for (const id of ["hello", "classes", "classes-message", "class-name", "day", "date", "saved", "counts", "students", "month", "days"]) {
+    $(id).replaceChildren();
+  }
 }
 
 function showApp() {
@@ -324,8 +462,7 @@ function showApp() {
   if (dirty && record && recordOwner === Auth.userId()) return refresh();
   clearApp();
   recordOwner = Auth.userId();
-  today = dateKey(new Date());
-  openDay(today);
+  showRoute();
 }
 
 $("login-form").addEventListener("submit", async (event) => {
@@ -347,6 +484,7 @@ $("log-out").addEventListener("click", async () => {
   if (dirty && !confirm("Log out without saving your changes?")) return;
   await Auth.logOut();
   clearApp();
+  history.replaceState(null, "", homeUrl());
   needLogin();
 });
 

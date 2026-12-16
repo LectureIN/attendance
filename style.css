@@ -76,8 +76,15 @@ h1 { font-size: 22px; line-height: 1.2; }
 h1 span { display: block; }
 #date { font-size: 15px; font-weight: 400; }
 header button { flex: none; background: transparent; border-color: #8792ab; color: #fff; }
-.top-buttons { display: flex; flex: none; gap: 8px; }
-.top-buttons button { padding: 0 12px; font-size: 15px; }
+.class-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px 0;
+  font-weight: 600;
+}
+.class-bar span { min-width: 0; overflow-wrap: break-word; }
+#to-classes { padding: 0 12px; font-size: 15px; }
 #past-bar { padding-block: 6px; background: #fbe7b2; color: var(--ink); font-size: 14px; }
 #past-bar button { border-color: var(--ink); color: var(--ink); }
 
@@ -99,6 +106,27 @@ main { padding: 16px; }
 #students button { flex: none; padding: 0 10px; font-size: 14px; }
 #students .present[aria-pressed="true"] { background: var(--present); border-color: var(--present); color: #fff; }
 #students .absent[aria-pressed="true"] { background: var(--absent); border-color: var(--absent); color: #fff; }
+
+/* Home */
+#classes-title { font-size: 18px; margin-bottom: 4px; }
+#classes-message { padding: 6px 0; color: var(--muted); font-size: 14px; }
+#classes-message.error { color: var(--absent); font-weight: 600; }
+#retry-classes { margin-bottom: 12px; }
+#classes li { border-top: 1px solid var(--line); }
+#classes button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  font-size: 18px;
+  text-align: left;
+}
+#classes button::after { content: "\203A"; margin-left: auto; color: var(--muted); font-size: 26px; }
+#classes .number { flex: none; width: 26px; color: var(--muted); font-weight: 400; }
 
 /* Weekend */
 #no-class > h2 { font-size: 24px; }
