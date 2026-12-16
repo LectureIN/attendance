@@ -6,6 +6,6 @@
 //
 // To switch the login screen back on, empty both values: email: "", password: ""
 const DEMO_LOGIN = {
-  email: "",
-  password: "",
+  email: "demo@example.com",
+  password: "12345678",
 };
