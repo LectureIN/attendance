@@ -304,6 +304,7 @@ let recordOwner = null; // the teacher whose attendance is on screen
 function showLogin(message = "") {
   $("calendar").close();
   $("app").hidden = true;
+  $("opening").hidden = true;
   $("login").hidden = false;
   $("login-message").textContent = message;
 }
@@ -317,6 +318,7 @@ function clearApp() {
 
 function showApp() {
   $("login").hidden = true;
+  $("opening").hidden = true;
   $("app").hidden = false;
   // If the login ran out before a change was saved, the same teacher gets it back.
   if (dirty && record && recordOwner === Auth.userId()) return refresh();
@@ -345,10 +347,31 @@ $("log-out").addEventListener("click", async () => {
   if (dirty && !confirm("Log out without saving your changes?")) return;
   await Auth.logOut();
   clearApp();
-  showLogin();
+  needLogin();
 });
 
-Auth.whenEnded(() => showLogin("Please log in again."));
+// ---------- Demo mode ----------
+// When demo-login.js has an email and password, the app signs in as that account
+// by itself instead of showing the login screen. Empty them to bring the screen back.
+
+const demoMode = Boolean(DEMO_LOGIN.email && DEMO_LOGIN.password);
+
+async function logInAsDemo() {
+  $("calendar").close();
+  $("login").hidden = true;
+  $("app").hidden = true;
+  $("opening").hidden = false;
+  const problem = await Auth.logIn(DEMO_LOGIN.email, DEMO_LOGIN.password);
+  if (problem) showLogin(`Automatic login failed. ${problem}`);
+  else showApp();
+}
+
+function needLogin(message) {
+  if (demoMode) logInAsDemo();
+  else showLogin(message);
+}
+
+Auth.whenEnded(() => needLogin("Please log in again."));
 
 if (Auth.userId()) showApp();
-else showLogin();
+else needLogin();

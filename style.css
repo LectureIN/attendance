@@ -53,6 +53,7 @@ button:focus-visible { outline: 3px solid #6f9bea; outline-offset: 2px; }
 #login input:focus-visible { outline: 3px solid #6f9bea; outline-offset: 1px; }
 #login-message { color: var(--absent); font-weight: 600; }
 #login-message:not(:empty) { margin-bottom: 16px; }
+#opening { padding: 40vh 24px 0; color: var(--muted); text-align: center; }
 #log-in { width: 100%; min-height: 52px; background: var(--ink); border-color: var(--ink); color: #fff; }
 
 /* Top bar */
