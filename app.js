@@ -222,14 +222,44 @@ $("students").addEventListener("click", (event) => {
 });
 
 // Marks every student the same, after asking first.
-function markAll(status) {
+async function markAll(status) {
   if (dayChanged() || !record) return;
-  const count = record.students.length;
-  if (!confirm(`Are you sure? This marks all ${count} students ${status}.`)) return;
-  if (dayChanged() || !record) return; // the day changed while the question was open
-  for (const s of record.students) s.status = status;
+  const rec = record;
+  const yes = await askSure(`This marks all ${rec.students.length} students ${status}.`, status);
+  if (!yes || dayChanged() || record !== rec) return; // the day changed while the question was open
+  for (const s of rec.students) s.status = status;
   changed();
 }
+
+// Shows the app's own "Are you sure?" pop-up. Resolves true for Yes; false for
+// Cancel, the Escape key or the phone's back gesture. yesStyle colours the Yes
+// button: "present" (green), "absent" (red) or "" (dark blue).
+function askSure(text, yesStyle = "") {
+  const dialog = $("sure");
+  $("sure-text").textContent = text;
+  $("sure-yes").className = yesStyle;
+  dialog.showModal();
+  return new Promise((resolve) => {
+    sureAnswer = resolve;
+  });
+}
+
+let sureAnswer = null; // the open question's resolve function
+
+function answerSure(yes) {
+  const resolve = sureAnswer;
+  sureAnswer = null;
+  $("sure").close();
+  if (resolve) resolve(yes);
+}
+
+$("sure-yes").addEventListener("click", () => answerSure(true));
+$("sure-cancel").addEventListener("click", () => answerSure(false));
+// Escape, the back gesture, or closed by the app. The browser sends "close" a
+// moment later, so ignore it if a new question has opened since.
+$("sure").addEventListener("close", () => {
+  if (!$("sure").open) answerSure(false);
+});
 
 $("all-present").addEventListener("click", () => markAll("present"));
 $("all-absent").addEventListener("click", () => markAll("absent"));
@@ -460,6 +490,7 @@ let recordOwner = null; // the teacher whose attendance is on screen
 
 function showLogin(message = "") {
   $("calendar").close();
+  $("sure").close();
   $("app").hidden = true;
   $("opening").hidden = true;
   $("login").hidden = false;

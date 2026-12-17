@@ -206,3 +206,13 @@ dialog::backdrop { background: rgb(20 27 45 / .55); }
 #calendar-note { padding: 10px 4px; color: var(--muted); font-size: 14px; }
 #calendar-note.error { color: var(--absent); font-weight: 600; }
 #close-calendar { width: 100%; }
+
+/* "Are you sure?" */
+#sure { padding: 20px; }
+#sure h2 { font-size: 20px; }
+#sure p { padding: 8px 0 20px; color: var(--muted); }
+.sure-buttons { display: flex; gap: 10px; }
+.sure-buttons button { flex: 1; min-height: 52px; font-size: 17px; }
+#sure-yes { background: var(--ink); border-color: var(--ink); color: #fff; }
+#sure-yes.present { background: var(--present); border-color: var(--present); }
+#sure-yes.absent { background: var(--absent); border-color: var(--absent); }

@@ -94,6 +94,16 @@
     <button id="close-calendar" type="button">Close</button>
   </dialog>
 
+  <!-- The app's own "Are you sure?" question (see askSure in app.js) -->
+  <dialog id="sure" aria-labelledby="sure-title" aria-describedby="sure-text">
+    <h2 id="sure-title">Are you sure?</h2>
+    <p id="sure-text"></p>
+    <div class="sure-buttons">
+      <button id="sure-cancel" type="button" autofocus>Cancel</button>
+      <button id="sure-yes" type="button">Yes</button>
+    </div>
+  </dialog>
+
   <script src="demo-login.js"></script>
   <script src="auth.js"></script>
   <script src="storage.js"></script>
