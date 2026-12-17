@@ -7,7 +7,7 @@ let today;                     // "YYYY-MM-DD" in the phone's own time zone
 let openDate;                   // the day on screen: today or a past day
 let record = null;              // attendance for openDate, or null if it could not be loaded
 let loading = false;            // a day is being fetched: the list is empty and can't be marked
-let dirty = false;              // there are changes that are not saved yet
+let dirty = false;              // there are taps not saved yet: still saving, or the save failed
 let saveFailed = false;
 let saving = Promise.resolve(); // saves run one after another, in the order they were made
 
@@ -84,6 +84,7 @@ async function openDay(date) {
 // new heading, and nothing can be marked until the new list arrives.
 function showLoading(date) {
   $("calendar").close();
+  hideSaved();
   openDate = date;
   record = null;
   saveFailed = false;
@@ -151,12 +152,11 @@ function statusLine() {
   if (loading) return "Loading attendance…";
   if (!record) return "Could not load this day's attendance. Check your internet connection, then open the day again.";
   if (!record.students.length) return "This class has no students yet.";
-  if (saveFailed) return "Could not save. Check your internet connection, then tap Save changes.";
-  if (dirty && openDate !== today) return "Changes not saved yet.";
+  if (saveFailed) return "Could not save. Check your internet connection, then tap Try again.";
   if (record.savedAt) return `Saved ${savedTime(record.savedAt)}`;
   return openDate === today
     ? "Nothing marked yet. Each tap is saved automatically."
-    : "No attendance saved for this day. Mark it, then tap Save changes.";
+    : "No attendance saved for this day yet. Each tap is saved automatically.";
 }
 
 function refresh() {
@@ -165,9 +165,9 @@ function refresh() {
   $("saved").classList.toggle("loading", loading);
   $("all-present").disabled = $("all-absent").disabled = !record || !record.students.length;
 
-  const needsSave = dirty && (openDate !== today || saveFailed);
-  $("save").hidden = !needsSave;
-  $("share").hidden = needsSave;
+  // Only after a failed save: a button to try again, in place of Share.
+  $("retry-save").hidden = !saveFailed;
+  $("share").hidden = saveFailed;
   $("share").disabled = true;
   $("counts").textContent = "";
   if (!record) return;
@@ -185,11 +185,27 @@ function refresh() {
 
 // ---------- Marking and saving ----------
 
-// Today saves on every tap. Past days wait for "Save changes", so a stray tap can't alter them.
+// Every tap is saved straight away, on today and on past days alike.
 function changed() {
   dirty = true;
-  if (openDate === today) saveOpenDay();
+  saveOpenDay();
   refresh();
+}
+
+// A short "Saved" message near the bottom of the screen, where the teacher is
+// tapping, since the status line at the top may be scrolled out of view.
+let toastTimer;
+function showSaved() {
+  const toast = $("toast");
+  toast.textContent = "Saved";
+  toast.classList.add("shown");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideSaved, 1500);
+}
+
+function hideSaved() {
+  clearTimeout(toastTimer);
+  $("toast").classList.remove("shown");
 }
 
 function saveOpenDay() {
@@ -209,6 +225,9 @@ function saveOpenDay() {
     if (saved) {
       rec.savedAt = saved.savedAt;
       dirty = rec.students.some((s, i) => s.status !== students[i].status); // tapped again while saving
+      showSaved();
+    } else {
+      hideSaved(); // never leave an earlier "Saved" showing next to a failure
     }
     refresh();
   });
@@ -270,7 +289,11 @@ $("sure").addEventListener("close", () => {
 $("all-present").addEventListener("click", () => markAll("present"));
 $("all-absent").addEventListener("click", () => markAll("absent"));
 
-$("save").addEventListener("click", saveOpenDay);
+$("retry-save").addEventListener("click", saveOpenDay);
+// Try again by itself when the phone gets its internet connection back.
+window.addEventListener("online", () => {
+  if (saveFailed && record) saveOpenDay();
+});
 $("back-to-today").addEventListener("click", () => {
   dayChanged();
   openDay(today);
@@ -568,8 +591,11 @@ async function showSummary() {
   $("summary-note").textContent =
     `Counts every day saved for this class, ${dayMonthYear(days[0].day)} to ${dayMonthYear(days[days.length - 1].day)}.` +
     (dirty ? ` Your unsaved changes to ${longDate(openDate)} aren't counted.` : "");
-  summaryList("below-75", rows.filter((r) => r.present * 100 < 75 * taken), taken);
-  summaryList("above-75", rows.filter((r) => r.present * 100 >= 75 * taken), taken);
+  // Lowest percentage first, so the students in most trouble are at the top.
+  // Equal percentages stay in roll-number order.
+  const sorted = [...rows].sort((a, b) => a.present - b.present || a.roll - b.roll);
+  summaryList("below-75", sorted.filter((r) => r.present * 100 < 75 * taken), taken);
+  summaryList("above-75", sorted.filter((r) => r.present * 100 >= 75 * taken), taken);
   $("summary-body").hidden = false;
 }
 

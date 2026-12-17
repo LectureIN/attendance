@@ -216,7 +216,27 @@ footer {
   background: var(--paper);
 }
 #counts { font-size: 14px; }
-#share, #save { flex: none; min-width: 110px; background: var(--ink); border-color: var(--ink); color: #fff; }
+
+/* The short "Saved" message, just above the bottom bar (which it moves with) */
+#toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  z-index: 2;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--present);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  transition: opacity .2s, transform .2s;
+  pointer-events: none;
+}
+#toast::before { content: "\2713  "; }
+#toast.shown { opacity: 1; transform: translate(-50%, 0); }
+#share, #retry-save { flex: none; min-width: 110px; background: var(--ink); border-color: var(--ink); color: #fff; }
 button:disabled { opacity: .45; cursor: default; }
 
 /* Calendar */
