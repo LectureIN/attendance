@@ -90,7 +90,22 @@ header button { flex: none; background: transparent; border-color: #8792ab; colo
 
 /* List */
 main { padding: 16px; }
-#all-present { width: 100%; min-height: 52px; background: var(--present); border-color: var(--present); color: #fff; }
+/* Mark-all buttons: big and solid, so they don't look like the small outlined
+   Present / Absent buttons on each student's row. */
+.mark-all { display: flex; gap: 10px; }
+.mark-all button {
+  flex: 1;
+  min-height: 60px;
+  border: 0;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgb(20 27 45 / .25);
+}
+.mark-all span { margin-right: 4px; }
+#all-present { background: var(--present); }
+#all-absent { background: var(--absent); }
 #saved { padding: 10px 0; color: var(--muted); font-size: 14px; }
 #saved.error { color: var(--absent); font-weight: 600; }
 #saved.loading::before {

@@ -56,7 +56,10 @@
 
       <main>
         <section id="attendance">
-          <button id="all-present" type="button">All present</button>
+          <div class="mark-all">
+            <button id="all-present" type="button"><span aria-hidden="true">&#10003;</span> All present</button>
+            <button id="all-absent" type="button"><span aria-hidden="true">&#10007;</span> All absent</button>
+          </div>
           <p id="saved" role="status"></p>
           <ol id="students"></ol>
         </section>

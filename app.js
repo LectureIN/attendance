@@ -161,7 +161,7 @@ function refresh() {
   $("saved").textContent = statusLine();
   $("saved").classList.toggle("error", !loading && (!record || saveFailed));
   $("saved").classList.toggle("loading", loading);
-  $("all-present").disabled = !record || !record.students.length;
+  $("all-present").disabled = $("all-absent").disabled = !record || !record.students.length;
 
   const needsSave = dirty && (openDate !== today || saveFailed);
   $("save").hidden = !needsSave;
@@ -221,13 +221,18 @@ $("students").addEventListener("click", (event) => {
   changed();
 });
 
-$("all-present").addEventListener("click", () => {
+// Marks every student the same, after asking first.
+function markAll(status) {
   if (dayChanged() || !record) return;
-  const absent = withStatus("absent").length;
-  if (absent && !confirm(`Mark everyone present? This clears ${absent} marked absent.`)) return;
-  for (const s of record.students) s.status = "present";
+  const count = record.students.length;
+  if (!confirm(`Are you sure? This marks all ${count} students ${status}.`)) return;
+  if (dayChanged() || !record) return; // the day changed while the question was open
+  for (const s of record.students) s.status = status;
   changed();
-});
+}
+
+$("all-present").addEventListener("click", () => markAll("present"));
+$("all-absent").addEventListener("click", () => markAll("absent"));
 
 $("save").addEventListener("click", saveOpenDay);
 $("back-to-today").addEventListener("click", () => {
