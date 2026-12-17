@@ -194,7 +194,7 @@ main { padding: 16px; }
   border-top: 1px solid var(--line);
 }
 .summary-list .days { flex: none; color: var(--muted); font-size: 13px; }
-.summary-list .percent { flex: none; width: 64px; font-weight: 700; text-align: right; }
+.summary-list .percent { flex: none; width: 76px; font-weight: 700; text-align: right; }
 .summary-list .low { color: var(--absent); }
 .summary-list .ok { color: var(--present); }
 .summary-list .nobody { color: var(--muted); }

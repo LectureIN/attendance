@@ -504,9 +504,10 @@ $("retry-classes").addEventListener("click", () => showHome());
 
 let summaryLoad = 0; // counts summary loads, so a slow one can't overwrite a newer one
 
-// Whole numbers stay whole; others show one decimal, rounded down, so 74.96%
-// shows as 74.9% and never looks like it reached 75%.
-const percentText = (numerator, denominator) => `${Math.floor((numerator * 1000) / denominator) / 10}%`;
+// Rounded to two decimals, always shown with two: 1 of 3 is "33.33%", 2 of 3 is
+// "66.67%", 3 of 4 is "75.00%". (Rounding can't make a red figure read 75.00%:
+// that would need over 5,000 classes.)
+const percentText = (numerator, denominator) => `${(Math.round((numerator * 10000) / denominator) / 100).toFixed(2)}%`;
 
 // For each student in the class now: days present ÷ classes taken × 100,
 // counting every saved day. Not marked on a saved day (or not yet in the
