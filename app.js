@@ -376,13 +376,16 @@ $("days").addEventListener("click", async (event) => {
 let classList = null; // the teacher's classes, once loaded: [{ id, name }]
 let pageChange = 0;   // counts page changes, so a slow load can't show an old page
 
+// "#class=<id>&summary" is that class's summary page.
 const classFromUrl = () => new URLSearchParams(location.hash.slice(1)).get("class");
+const summaryInUrl = () => new URLSearchParams(location.hash.slice(1)).has("summary");
 const homeUrl = () => location.pathname + location.search;
 
 function showPage(page) {
   $("calendar").close();
   $("home").hidden = page !== "home";
   $("class-page").hidden = page !== "class";
+  $("summary-page").hidden = page !== "summary";
   window.scrollTo(0, 0);
 }
 
@@ -453,11 +456,18 @@ async function showClass(id) {
   showLoading(today); // clear the last class's list before the page appears
   showPage("class");
   openDay(today);
+  if (summaryInUrl()) showSummary();
 }
 
 async function showRoute() {
   const id = classFromUrl();
-  if (openClass && id === openClass.id) return;
+  if (openClass && id === openClass.id) {
+    // Between a class and its summary. The class page keeps its state, so
+    // there's nothing to lose and no need to ask.
+    if (summaryInUrl()) showSummary();
+    else showPage("class");
+    return;
+  }
   if (openClass && !(await mayLeaveDay())) {
     // The phone's back button already changed the address: put it back.
     history.pushState({ fromHome: true }, "", `#class=${openClass.id}`);
@@ -490,6 +500,92 @@ $("to-classes").addEventListener("click", async () => {
 
 $("retry-classes").addEventListener("click", () => showHome());
 
+// ---------- Summary ----------
+
+let summaryLoad = 0; // counts summary loads, so a slow one can't overwrite a newer one
+
+// Whole numbers stay whole; others show one decimal, rounded down, so 74.96%
+// shows as 74.9% and never looks like it reached 75%.
+const percentText = (numerator, denominator) => `${Math.floor((numerator * 1000) / denominator) / 10}%`;
+
+// For each student in the class now: days present ÷ classes taken × 100,
+// counting every saved day. Not marked on a saved day (or not yet in the
+// class that day) counts as absent.
+function attendanceSummary(students, days) {
+  const rows = students.map((student) => ({
+    ...student,
+    present: days.filter((d) => d.students.some((s) => s.roll === student.roll && s.status === "present")).length,
+  }));
+  return { taken: days.length, rows, totalPresent: rows.reduce((sum, r) => sum + r.present, 0) };
+}
+
+function summaryRow(row, taken) {
+  const li = el("li");
+  li.append(
+    el("span", "roll", row.roll),
+    el("span", "name", row.name),
+    el("span", "days", `${row.present}/${taken}`),
+    // Compared in whole numbers, so rounding can't move anyone across the 75% line.
+    el("span", `percent ${row.present * 100 < 75 * taken ? "low" : "ok"}`, percentText(row.present, taken)),
+  );
+  li.querySelector(".days").setAttribute("aria-label", `present ${row.present} of ${taken} days`);
+  return li;
+}
+
+function summaryList(id, rows, taken) {
+  $(id).replaceChildren(...(rows.length ? rows.map((r) => summaryRow(r, taken)) : [el("li", "nobody", "Nobody")]));
+}
+
+function summaryStatus(text, kind = "") {
+  $("summary-status").textContent = text;
+  $("summary-status").className = kind;
+}
+
+async function showSummary() {
+  const load = ++summaryLoad;
+  const cls = openClass;
+  $("summary-class").textContent = cls.name;
+  $("summary-body").hidden = true;
+  summaryStatus("Loading summary…", "loading");
+  showPage("summary");
+  await saving; // include the latest taps on today
+  let days = null;
+  try {
+    days = await Store.allDays(cls.id);
+  } catch (error) {
+    console.error(error);
+  }
+  if (load !== summaryLoad || openClass !== cls || $("summary-page").hidden) return;
+  if (!days) return summaryStatus("Could not load the summary. Check your internet connection, then try again.", "error");
+  if (!days.length) return summaryStatus("No attendance saved for this class yet.");
+  if (!cls.students.length) return summaryStatus("This class has no students yet.");
+
+  const { taken, rows, totalPresent } = attendanceSummary(cls.students, days);
+  summaryStatus("");
+  $("class-average").textContent = percentText(totalPresent, taken * rows.length);
+  $("classes-taken").textContent = taken;
+  $("summary-note").textContent =
+    `Counts every day saved for this class, ${dayMonthYear(days[0].day)} to ${dayMonthYear(days[days.length - 1].day)}.` +
+    (dirty ? ` Your unsaved changes to ${longDate(openDate)} aren't counted.` : "");
+  summaryList("below-75", rows.filter((r) => r.present * 100 < 75 * taken), taken);
+  summaryList("above-75", rows.filter((r) => r.present * 100 >= 75 * taken), taken);
+  $("summary-body").hidden = false;
+}
+
+$("open-summary").addEventListener("click", () => {
+  history.pushState({ ...history.state, fromClass: true }, "", `#class=${openClass.id}&summary`);
+  showRoute();
+});
+
+$("summary-back").addEventListener("click", () => {
+  if (history.state && history.state.fromClass) {
+    history.back(); // the same as the phone's back button
+  } else {
+    history.replaceState(null, "", `#class=${openClass.id}`);
+    showRoute();
+  }
+});
+
 // ---------- Login and log out ----------
 
 let recordOwner = null; // the teacher whose attendance is on screen
@@ -508,7 +604,8 @@ function clearApp() {
   pageChange++;
   openClass = classList = openDate = shownMonth = record = recordOwner = null;
   dirty = saveFailed = loading = false;
-  for (const id of ["hello", "classes", "classes-message", "class-name", "day", "date", "saved", "counts", "students", "month", "days"]) {
+  for (const id of ["hello", "classes", "classes-message", "class-name", "day", "date", "saved", "counts", "students", "month", "days",
+                    "summary-class", "summary-status", "class-average", "classes-taken", "summary-note", "below-75", "above-75"]) {
     $(id).replaceChildren();
   }
 }

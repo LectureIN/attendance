@@ -43,6 +43,7 @@
         <div class="class-bar">
           <button id="to-classes" type="button">&#8592; Classes</button>
           <span id="class-name"></span>
+          <button id="open-summary" type="button">Summary</button>
         </div>
         <div class="top-bar">
           <h1><span id="day"></span><span id="date"></span></h1>
@@ -75,6 +76,33 @@
         <button id="save" type="button" hidden>Save changes</button>
         <button id="share" type="button">Share</button>
       </footer>
+    </div>
+
+    <div id="summary-page" hidden>
+      <header>
+        <div class="class-bar">
+          <button id="summary-back" type="button">&#8592; Back</button>
+          <span id="summary-class"></span>
+        </div>
+        <div class="top-bar">
+          <h1>Summary</h1>
+        </div>
+      </header>
+
+      <main>
+        <p id="summary-status" role="status"></p>
+        <div id="summary-body" hidden>
+          <div class="big-numbers">
+            <p><span id="class-average" class="big"></span>Class average attendance</p>
+            <p><span id="classes-taken" class="big"></span>Total classes taken</p>
+          </div>
+          <p id="summary-note"></p>
+          <h2 class="summary-heading">Below 75%</h2>
+          <ol id="below-75" class="summary-list"></ol>
+          <h2 class="summary-heading">75% and above</h2>
+          <ol id="above-75" class="summary-list"></ol>
+        </div>
+      </main>
     </div>
   </div>
 

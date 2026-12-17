@@ -43,6 +43,11 @@ const Store = (() => {
       return toRecord(rows[0]);
     },
 
+    // Every saved day for a class, oldest first: [{ day, students }].
+    async allDays(classId) {
+      return request("attendance_days", `select=day,students&${classIs(classId)}&order=day`);
+    },
+
     // The dates in one month ("YYYY-MM") that have attendance saved for a class.
     async savedDates(classId, month) {
       const [y, m] = month.split("-").map(Number);

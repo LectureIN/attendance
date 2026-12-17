@@ -84,7 +84,9 @@ header button { flex: none; background: transparent; border-color: #8792ab; colo
   font-weight: 600;
 }
 .class-bar span { min-width: 0; overflow-wrap: break-word; }
-#to-classes { padding: 0 12px; font-size: 15px; }
+#to-classes, #summary-back { padding: 0 12px; font-size: 15px; }
+#open-summary { margin-left: auto; }
+#open-summary, #open-calendar { min-width: 104px; } /* same width, so they line up */
 #past-bar { padding-block: 6px; background: #fbe7b2; color: var(--ink); font-size: 14px; }
 #past-bar button { border-color: var(--ink); color: var(--ink); }
 
@@ -155,6 +157,47 @@ main { padding: 16px; }
 }
 #classes button::after { content: "\203A"; margin-left: auto; color: var(--muted); font-size: 26px; }
 #classes .number { flex: none; width: 26px; color: var(--muted); font-weight: 400; }
+
+/* Summary */
+#summary-status { color: var(--muted); }
+#summary-status.loading::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  vertical-align: -1px;
+  border: 2px solid var(--line);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+#summary-status.error { color: var(--absent); font-weight: 600; }
+.big-numbers { display: flex; gap: 10px; }
+.big-numbers p {
+  flex: 1;
+  padding: 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+.big { display: block; color: var(--ink); font-size: 40px; font-weight: 700; line-height: 1.15; }
+#summary-note { padding: 10px 0 4px; color: var(--muted); font-size: 14px; }
+.summary-heading { margin-top: 20px; padding-bottom: 6px; font-size: 18px; }
+.summary-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  border-top: 1px solid var(--line);
+}
+.summary-list .days { flex: none; color: var(--muted); font-size: 13px; }
+.summary-list .percent { flex: none; width: 64px; font-weight: 700; text-align: right; }
+.summary-list .low { color: var(--absent); }
+.summary-list .ok { color: var(--present); }
+.summary-list .nobody { color: var(--muted); }
 
 /* Weekend */
 #no-class > h2 { font-size: 24px; }
