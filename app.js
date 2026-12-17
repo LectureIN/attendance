@@ -50,7 +50,9 @@ function buildRecord(date, saved) {
 // Waits for saves to finish. Returns false if the teacher chose to stay and keep unsaved changes.
 async function mayLeaveDay() {
   await saving;
-  if (dirty && !confirm(`Leave without saving your changes to ${longDate(openDate)}?`)) return false;
+  if (dirty && !(await askSure(`Your changes to ${longDate(openDate)} are not saved. Leave without saving them?`, "absent"))) {
+    return false;
+  }
   dirty = false;
   return true;
 }
@@ -236,6 +238,10 @@ async function markAll(status) {
 // button: "present" (green), "absent" (red) or "" (dark blue).
 function askSure(text, yesStyle = "") {
   const dialog = $("sure");
+  // Only one question at a time: if one is already open, it counts as Cancel.
+  const previous = sureAnswer;
+  sureAnswer = null;
+  if (previous) previous(false);
   $("sure-text").textContent = text;
   $("sure-yes").className = yesStyle;
   dialog.showModal();
@@ -534,7 +540,9 @@ $("login-form").addEventListener("submit", async (event) => {
 
 $("log-out").addEventListener("click", async () => {
   await saving;
-  if (dirty && !confirm("Log out without saving your changes?")) return;
+  if (dirty && !(await askSure(`Your changes to ${longDate(openDate)} are not saved. Log out without saving them?`, "absent"))) {
+    return;
+  }
   await Auth.logOut();
   clearApp();
   history.replaceState(null, "", homeUrl());
