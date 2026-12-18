@@ -570,6 +570,7 @@ async function showSummary() {
   const cls = openClass;
   $("summary-class").textContent = cls.name;
   $("summary-body").hidden = true;
+  downloadMessage("");
   summaryStatus("Loading summary…", "loading");
   showPage("summary");
   await saving; // include the latest taps on today
@@ -602,6 +603,81 @@ async function showSummary() {
 $("open-summary").addEventListener("click", () => {
   history.pushState({ ...history.state, fromClass: true }, "", `#class=${openClass.id}&summary`);
   showRoute();
+});
+
+// ---------- Download (Excel) ----------
+
+const ddmmyyyy = (key) => key.split("-").reverse().join("-"); // "2026-12-18" -> "18-12-2026"
+
+function downloadMessage(text, isError = false) {
+  $("download-message").textContent = text;
+  $("download-message").classList.toggle("error", isError);
+}
+
+// Plain data only: no colours, bold or totals.
+// Rows 1–3 say which class and dates, row 4 is blank, row 5 is the header,
+// then one row per student: "P" for present, "A" for absent or not marked.
+function buildWorkbook(cls, days, todayKey) {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("Attendance");
+  sheet.addRow([cls.name]);
+  sheet.addRow([`From ${ddmmyyyy(days[0].day)} to ${ddmmyyyy(days[days.length - 1].day)}`]);
+  sheet.addRow([`Downloaded on ${ddmmyyyy(todayKey)}`]);
+  sheet.addRow([]);
+  sheet.addRow(["Roll No", "Name", ...days.map((d) => ddmmyyyy(d.day))]);
+  const students = [...cls.students].sort((a, b) => a.roll - b.roll);
+  for (const student of students) {
+    const marks = days.map((d) => {
+      const saved = d.students.find((s) => s.roll === student.roll);
+      return saved && saved.status === "present" ? "P" : "A";
+    });
+    sheet.addRow([student.roll, student.name, ...marks]);
+  }
+  sheet.getColumn(1).width = 9;
+  sheet.getColumn(2).width = 24;
+  for (let i = 0; i < days.length; i++) sheet.getColumn(i + 3).width = 12;
+  return workbook;
+}
+
+// File names can't contain some characters on Windows, Mac or phones.
+const safeFileName = (name) => name.replace(/[\\/:*?"<>|]+/g, "-").trim();
+
+function saveFile(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+$("download").addEventListener("click", async () => {
+  const cls = openClass;
+  downloadMessage("");
+  if (typeof ExcelJS === "undefined") {
+    return downloadMessage("Could not load the Excel tool. Check your internet connection, then reload the page and try again.", true);
+  }
+  $("download").disabled = true;
+  downloadMessage("Preparing the file…");
+  try {
+    await saving; // include the latest taps
+    const days = (await Store.allDays(cls.id)).filter((d) => !isWeekend(d.day));
+    if (openClass !== cls) return downloadMessage("");
+    if (!days.length) return downloadMessage("No attendance saved for this class yet, so there's nothing to download.", true);
+    const todayKey = dateKey(new Date());
+    const buffer = await buildWorkbook(cls, days, todayKey).xlsx.writeBuffer();
+    const type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    const fileName = `${safeFileName(cls.name)} ${ddmmyyyy(todayKey)}.xlsx`;
+    saveFile(new Blob([buffer], { type }), fileName);
+    downloadMessage(`Downloaded "${fileName}".`);
+  } catch (error) {
+    console.error(error);
+    downloadMessage("Could not make the file. Check your internet connection, then try again.", true);
+  } finally {
+    $("download").disabled = false;
+  }
 });
 
 $("summary-back").addEventListener("click", () => {

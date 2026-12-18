@@ -198,6 +198,17 @@ main { padding: 16px; }
 .summary-list .low { color: var(--absent); }
 .summary-list .ok { color: var(--present); }
 .summary-list .nobody { color: var(--muted); }
+#download {
+  width: 100%;
+  min-height: 56px;
+  margin-top: 28px;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+  font-size: 18px;
+}
+#download-message { padding: 10px 0 24px; color: var(--muted); font-size: 14px; }
+#download-message.error { color: var(--absent); font-weight: 600; }
 
 /* Weekend */
 #no-class > h2 { font-size: 24px; }
