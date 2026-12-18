@@ -41,6 +41,7 @@ function buildRecord(date, saved) {
   const marks = new Map((saved ? saved.students : []).map((s) => [s.roll, s.status]));
   return {
     savedAt: saved ? saved.savedAt : null,
+    saved: saved ? saved.saved : false,
     students: [...openClass.students]
       .sort((a, b) => a.roll - b.roll)
       .map((s) => ({ ...s, status: marks.get(s.roll) || null })),
@@ -153,10 +154,9 @@ function statusLine() {
   if (!record) return "Could not load this day's attendance. Check your internet connection, then open the day again.";
   if (!record.students.length) return "This class has no students yet.";
   if (saveFailed) return "Could not save. Check your internet connection, then tap Try again.";
-  if (record.savedAt) return `Saved ${savedTime(record.savedAt)}`;
-  return openDate === today
-    ? "Nothing marked yet. Each tap is saved automatically."
-    : "No attendance saved for this day yet. Each tap is saved automatically.";
+  if (record.saved) return `Saved ${savedTime(record.savedAt)}`;
+  if (record.savedAt) return `Draft kept ${savedTime(record.savedAt)}. Tap Save once everyone is marked.`;
+  return "Nothing marked yet. Marks are kept as a draft until you tap Save.";
 }
 
 function refresh() {
@@ -165,10 +165,12 @@ function refresh() {
   $("saved").classList.toggle("loading", loading);
   $("all-present").disabled = $("all-absent").disabled = !record || !record.students.length;
 
-  // Only after a failed save: a button to try again, in place of Share.
+  // Only after a failed save: a button to try again, in place of Save.
   $("retry-save").hidden = !saveFailed;
-  $("share").hidden = saveFailed;
-  $("share").disabled = true;
+  $("save-day").hidden = saveFailed;
+  $("save-day").disabled = true;
+  $("save-day").classList.remove("done");
+  $("save-day").textContent = "Save";
   $("counts").textContent = "";
   if (!record) return;
 
@@ -179,8 +181,20 @@ function refresh() {
   const present = withStatus("present").length;
   const absent = withStatus("absent").length;
   const unmarked = record.students.length - present - absent;
-  $("counts").textContent = `${present} present, ${absent} absent` + (unmarked ? `, ${unmarked} not marked` : "");
-  $("share").disabled = present + absent === 0;
+  $("counts").textContent = `${present} present, ${absent} absent`;
+
+  // Save: greyed out until everyone is marked, then "Save", then "Saved" once done.
+  const button = $("save-day");
+  if (!record.students.length) return;
+  if (unmarked) {
+    button.textContent = `${unmarked} left to mark`;
+  } else if (record.saved) {
+    button.textContent = "Saved";
+    button.classList.add("done");
+  } else {
+    button.textContent = "Save";
+    button.disabled = false;
+  }
 }
 
 // ---------- Marking and saving ----------
@@ -192,12 +206,12 @@ function changed() {
   refresh();
 }
 
-// A short "Saved" message near the bottom of the screen, where the teacher is
-// tapping, since the status line at the top may be scrolled out of view.
+// A short "Saved" (or "Draft saved") message near the bottom of the screen, where
+// the teacher is tapping, since the status line at the top may be scrolled out of view.
 let toastTimer;
-function showSaved() {
+function showSaved(text) {
   const toast = $("toast");
-  toast.textContent = "Saved";
+  toast.textContent = text;
   toast.classList.add("shown");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(hideSaved, 1500);
@@ -208,15 +222,18 @@ function hideSaved() {
   $("toast").classList.remove("shown");
 }
 
+// Keeps the day's marks. Once the teacher has tapped Save (rec.wantSaved), every
+// save also marks the day as saved, so a failed Save is retried as a Save.
 function saveOpenDay() {
   const classId = openClass.id;
   const date = openDate;
   const rec = record;
   const students = rec.students.map((s) => ({ ...s }));
+  const markSaved = Boolean(rec.wantSaved);
   saving = saving.then(async () => {
     let saved = null;
     try {
-      saved = await Store.save(classId, date, students);
+      saved = await Store.save(classId, date, students, markSaved);
     } catch (error) {
       console.error(error);
     }
@@ -224,8 +241,9 @@ function saveOpenDay() {
     saveFailed = !saved;
     if (saved) {
       rec.savedAt = saved.savedAt;
+      rec.saved = saved.saved;
       dirty = rec.students.some((s, i) => s.status !== students[i].status); // tapped again while saving
-      showSaved();
+      showSaved(rec.saved ? "Saved" : "Draft saved");
     } else {
       hideSaved(); // never leave an earlier "Saved" showing next to a failure
     }
@@ -290,6 +308,15 @@ $("all-present").addEventListener("click", () => markAll("present"));
 $("all-absent").addEventListener("click", () => markAll("absent"));
 
 $("retry-save").addEventListener("click", saveOpenDay);
+
+// Save: turns the day from a draft into a saved day. Only possible once everyone is marked.
+$("save-day").addEventListener("click", () => {
+  if (dayChanged() || !record || record.students.some((s) => !s.status)) return;
+  record.wantSaved = true;
+  dirty = true;
+  saveOpenDay();
+  refresh();
+});
 // Try again by itself when the phone gets its internet connection back.
 window.addEventListener("online", () => {
   if (saveFailed && record) saveOpenDay();
@@ -304,26 +331,6 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("beforeunload", (event) => {
   if (dirty) event.preventDefault();
-});
-
-// ---------- Share ----------
-
-function shareText() {
-  const section = (title, list) =>
-    `${title} (${list.length}):\n${list.map((s) => `${s.roll}. ${s.name}`).join("\n") || "None"}`;
-  const parts = [
-    `${openClass.name} attendance: ${longDate(openDate)}`,
-    section("Present", withStatus("present")),
-    section("Absent", withStatus("absent")),
-  ];
-  const unmarked = withStatus(null);
-  if (unmarked.length) parts.push(section("Not marked", unmarked));
-  return parts.join("\n\n");
-}
-
-$("share").addEventListener("click", () => {
-  if (dayChanged() || !record) return;
-  window.open("https://wa.me/?text=" + encodeURIComponent(shareText()), "_blank", "noopener");
 });
 
 // ---------- Calendar ----------
@@ -582,7 +589,7 @@ async function showSummary() {
   }
   if (load !== summaryLoad || openClass !== cls || $("summary-page").hidden) return;
   if (!days) return summaryStatus("Could not load the summary. Check your internet connection, then try again.", "error");
-  if (!days.length) return summaryStatus("No attendance saved for this class yet.");
+  if (!days.length) return summaryStatus("No saved days for this class yet. Drafts aren't counted until you tap Save.");
   if (!cls.students.length) return summaryStatus("This class has no students yet.");
 
   const { taken, rows, totalPresent } = attendanceSummary(cls.students, days);
@@ -590,7 +597,7 @@ async function showSummary() {
   $("class-average").textContent = percentText(totalPresent, taken * rows.length);
   $("classes-taken").textContent = taken;
   $("summary-note").textContent =
-    `Counts every day saved for this class, ${dayMonthYear(days[0].day)} to ${dayMonthYear(days[days.length - 1].day)}.` +
+    `Counts every saved day for this class, ${dayMonthYear(days[0].day)} to ${dayMonthYear(days[days.length - 1].day)}. Drafts aren't counted.` +
     (dirty ? ` Your unsaved changes to ${longDate(openDate)} aren't counted.` : "");
   // Lowest percentage first, so the students in most trouble are at the top.
   // Equal percentages stay in roll-number order.
@@ -665,7 +672,7 @@ $("download").addEventListener("click", async () => {
     await saving; // include the latest taps
     const days = (await Store.allDays(cls.id)).filter((d) => !isWeekend(d.day));
     if (openClass !== cls) return downloadMessage("");
-    if (!days.length) return downloadMessage("No attendance saved for this class yet, so there's nothing to download.", true);
+    if (!days.length) return downloadMessage("No saved days for this class yet, so there's nothing to download. Drafts aren't included.", true);
     const todayKey = dateKey(new Date());
     const buffer = await buildWorkbook(cls, days, todayKey).xlsx.writeBuffer();
     const type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";

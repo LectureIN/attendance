@@ -247,7 +247,9 @@ footer {
 }
 #toast::before { content: "\2713  "; }
 #toast.shown { opacity: 1; transform: translate(-50%, 0); }
-#share, #retry-save { flex: none; min-width: 110px; background: var(--ink); border-color: var(--ink); color: #fff; }
+#save-day, #retry-save { flex: none; min-width: 150px; background: var(--ink); border-color: var(--ink); color: #fff; }
+#save-day.done { opacity: 1; background: var(--paper); border-color: var(--present); color: var(--present); }
+#save-day.done::before { content: "\2713  "; }
 button:disabled { opacity: .45; cursor: default; }
 
 /* Calendar */
