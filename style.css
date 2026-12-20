@@ -201,6 +201,15 @@ main { padding: 16px; }
 #edit-students button { flex: none; color: var(--absent); font-size: 14px; }
 #remove-message { min-height: 0; }
 #remove-message:empty { display: none; }
+#delete-class {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 28px;
+  background: var(--absent);
+  border-color: var(--absent);
+  color: #fff;
+  font-size: 17px;
+}
 #edit-status { color: var(--muted); }
 #edit-status.error { color: var(--absent); font-weight: 600; }
 #new-class { padding: 20px; }

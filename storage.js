@@ -51,6 +51,13 @@ const Store = (() => {
       await changeOne("classes", `id=eq.${encodeURIComponent(classId)}`, { name });
     },
 
+    // Hides a class. Its students and attendance stay in the database. The old name
+    // gets a note added, so the teacher can use that name again for a new class.
+    async removeClass(classId, name) {
+      const note = ` (removed ${new Date().toISOString().slice(0, 19).replace("T", " ")})`;
+      await changeOne("classes", `id=eq.${encodeURIComponent(classId)}`, { removed: true, name: name.slice(0, 100 - note.length) + note });
+    },
+
     // Fails if the roll number was ever used in this class (see isTaken).
     async addStudent(classId, roll, name) {
       await request("students", "select=roll", {

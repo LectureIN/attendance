@@ -647,6 +647,7 @@ async function showEdit(id) {
   $("student-form").reset();
   formMessage("student-message", "");
   formMessage("remove-message", "");
+  formMessage("delete-message", "");
   drawEditStudents();
   suggestRoll();
   $("edit-body").hidden = false;
@@ -765,6 +766,24 @@ $("edit-students").addEventListener("click", async (event) => {
     console.error(error);
     button.disabled = false;
     if (editing === cls) formMessage("remove-message", `Could not remove ${student.name}. ${OFFLINE}`, true);
+  }
+});
+
+$("delete-class").addEventListener("click", async () => {
+  const cls = editing;
+  const yes = await askSure(`This deletes ${cls.name}. The class, its students and its attendance will no longer show in the app.`, "absent");
+  if (!yes || editing !== cls) return;
+  $("delete-class").disabled = true;
+  formMessage("delete-message", "Deleting…");
+  try {
+    await Store.removeClass(cls.id, cls.name);
+    if (classList) classList = classList.filter((c) => c.id !== cls.id);
+    if (editing === cls) backToHome();
+  } catch (error) {
+    console.error(error);
+    if (editing === cls) formMessage("delete-message", `Could not delete the class. ${OFFLINE}`, true);
+  } finally {
+    $("delete-class").disabled = false;
   }
 });
 
@@ -973,7 +992,7 @@ function clearApp() {
   openClass = editing = classList = openDate = shownMonth = record = recordOwner = null;
   dirty = saveFailed = loading = false;
   for (const id of ["hello", "classes", "classes-message", "class-name", "day", "date", "saved", "counts", "students", "month", "days",
-                    "summary-class", "summary-status", "class-average", "classes-taken", "summary-note", "below-75", "above-75", "no-days", "edit-status", "edit-count", "edit-students", "rename-message", "student-message", "remove-message"]) {
+                    "summary-class", "summary-status", "class-average", "classes-taken", "summary-note", "below-75", "above-75", "no-days", "edit-status", "edit-count", "edit-students", "rename-message", "student-message", "remove-message", "delete-message"]) {
     $(id).replaceChildren();
   }
   $("edit-name").value = $("new-roll").value = $("new-student").value = "";
