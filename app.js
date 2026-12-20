@@ -244,7 +244,7 @@ function saveOpenDay() {
   saving = saving.then(async () => {
     let saved = null;
     try {
-      saved = await Store.save(classId, date, [...students, ...rec.hidden], markSaved);
+      saved = await Store.save(classId, date, [...students, ...rec.hidden].sort((a, b) => a.roll - b.roll), markSaved);
     } catch (error) {
       console.error(error);
     }
@@ -646,6 +646,7 @@ async function showEdit(id) {
   formMessage("rename-message", "");
   $("student-form").reset();
   formMessage("student-message", "");
+  formMessage("remove-message", "");
   drawEditStudents();
   suggestRoll();
   $("edit-body").hidden = false;
@@ -654,6 +655,11 @@ async function showEdit(id) {
 function editRow(student) {
   const row = el("li");
   row.append(el("span", "roll", student.roll), el("span", "name", student.name));
+  const button = el("button", "", "Remove");
+  button.type = "button";
+  button.dataset.roll = student.roll;
+  button.setAttribute("aria-label", `Remove ${student.roll} ${student.name}`);
+  row.append(button);
   return row;
 }
 
@@ -708,23 +714,57 @@ $("student-form").addEventListener("submit", async (event) => {
   const same = cls.students.find((s) => s.roll === roll);
   if (same) return message(`Roll number ${roll} is already ${same.name}.`, true);
   const before = cls.removed.find((s) => s.roll === roll);
-  if (before) return message(`Roll number ${roll} belonged to ${before.name}, who was removed. Use a different number.`, true);
+  // A removed student's past marks are kept under her roll number, so nobody else can have it.
+  if (before) {
+    const yes = await askSure(`Roll number ${roll} belongs to ${before.name}, who was removed. Bring ${before.name} back, with the old marks? To add someone else, tap Cancel and use a different roll number.`);
+    if (!yes || editing !== cls) return;
+  }
   $("add-student").disabled = true;
   message("Adding…");
   try {
-    await Store.addStudent(cls.id, roll, name);
-    cls.students.push({ roll, name, removed: false });
+    if (before) {
+      await Store.setStudentRemoved(cls.id, roll, false);
+      cls.removed = cls.removed.filter((s) => s !== before);
+      cls.students.push({ ...before, removed: false });
+    } else {
+      await Store.addStudent(cls.id, roll, name);
+      cls.students.push({ roll, name, removed: false });
+    }
     if (editing !== cls) return;
     drawEditStudents();
     suggestRoll();
     $("new-student").value = "";
     $("new-student").focus(); // ready for the next one
-    message(`Added ${roll}. ${name}.`);
+    formMessage("remove-message", "");
+    message(before ? `${before.name} is back.` : `Added ${roll}. ${name}.`);
   } catch (error) {
     console.error(error);
     message(Store.isTaken(error) ? `Roll number ${roll} is already used in this class. Go back and open the class again to see it.` : `Could not add the student. ${OFFLINE}`, true);
   } finally {
     $("add-student").disabled = false;
+  }
+});
+
+$("edit-students").addEventListener("click", async (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const cls = editing;
+  const student = cls.students.find((s) => String(s.roll) === button.dataset.roll);
+  const yes = await askSure(`Remove ${student.name} from ${cls.name}? The past marks are kept for the Excel file. To undo this, add roll number ${student.roll} again.`, "absent");
+  if (!yes || editing !== cls || !cls.students.includes(student)) return;
+  button.disabled = true;
+  try {
+    await Store.setStudentRemoved(cls.id, student.roll, true);
+    cls.students = cls.students.filter((s) => s !== student);
+    cls.removed.push({ ...student, removed: true });
+    if (editing !== cls) return;
+    drawEditStudents();
+    formMessage("student-message", "");
+    formMessage("remove-message", `${student.name} was removed.`);
+  } catch (error) {
+    console.error(error);
+    button.disabled = false;
+    if (editing === cls) formMessage("remove-message", `Could not remove ${student.name}. ${OFFLINE}`, true);
   }
 });
 
@@ -933,7 +973,7 @@ function clearApp() {
   openClass = editing = classList = openDate = shownMonth = record = recordOwner = null;
   dirty = saveFailed = loading = false;
   for (const id of ["hello", "classes", "classes-message", "class-name", "day", "date", "saved", "counts", "students", "month", "days",
-                    "summary-class", "summary-status", "class-average", "classes-taken", "summary-note", "below-75", "above-75", "no-days", "edit-status", "edit-count", "edit-students", "rename-message", "student-message"]) {
+                    "summary-class", "summary-status", "class-average", "classes-taken", "summary-note", "below-75", "above-75", "no-days", "edit-status", "edit-count", "edit-students", "rename-message", "student-message", "remove-message"]) {
     $(id).replaceChildren();
   }
   $("edit-name").value = $("new-roll").value = $("new-student").value = "";

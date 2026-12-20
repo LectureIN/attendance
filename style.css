@@ -198,6 +198,9 @@ main { padding: 16px; }
   padding: 8px 0;
   border-top: 1px solid var(--line);
 }
+#edit-students button { flex: none; color: var(--absent); font-size: 14px; }
+#remove-message { min-height: 0; }
+#remove-message:empty { display: none; }
 #edit-status { color: var(--muted); }
 #edit-status.error { color: var(--absent); font-weight: 600; }
 #new-class { padding: 20px; }

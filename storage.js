@@ -60,6 +60,11 @@ const Store = (() => {
       });
     },
 
+    // Hides a student (removed true) or brings her back (false). Her marks stay either way.
+    async setStudentRemoved(classId, roll, removed) {
+      await changeOne("students", `${classIs(classId)}&roll=eq.${roll}`, { removed });
+    },
+
     // Whether a save failed because that name or roll number is already used.
     isTaken: (error) => error.message.includes("23505"), // the database's code for "already exists"
 
