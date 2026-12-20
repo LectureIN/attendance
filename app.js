@@ -2,8 +2,11 @@ const $ = (id) => document.getElementById(id);
 
 const TEACHER_NAME = "Teacher"; // placeholder until teachers' names are stored
 
-let openClass = null;           // the class on screen: { id, name, students }, or null on the home page
-let today;                     // "YYYY-MM-DD" in the phone's own time zone
+// The class on screen: { id, name, students, removed }, or null on the home page.
+// "students" are in the class now. "removed" were taken out: they're hidden on
+// every screen, but their past marks are kept and still go in the Excel file.
+let openClass = null;
+let today;                      // "YYYY-MM-DD" in the phone's own time zone
 let openDate;                   // the day on screen: today or a past day
 let record = null;              // attendance for openDate, or null if it could not be loaded
 let loading = false;            // a day is being fetched: the list is empty and can't be marked
@@ -36,15 +39,22 @@ const savedTime = (iso) =>
 // ---------- Opening a day ----------
 
 // Past days keep the names they were saved with. Today follows the class's student list.
+// Removed students' marks go in "hidden": not shown, but kept each time the day is saved.
 function buildRecord(date, saved) {
-  if (saved && date !== today) return saved;
-  const marks = new Map((saved ? saved.students : []).map((s) => [s.roll, s.status]));
+  const removedRolls = new Set(openClass.removed.map((s) => s.roll));
+  const dayList = saved ? saved.students : [];
+  const hidden = dayList.filter((s) => removedRolls.has(s.roll) && s.status);
+  if (saved && date !== today) {
+    return { ...saved, students: dayList.filter((s) => !removedRolls.has(s.roll)), hidden };
+  }
+  const marks = new Map(dayList.map((s) => [s.roll, s.status]));
   return {
     savedAt: saved ? saved.savedAt : null,
     saved: saved ? saved.saved : false,
+    hidden,
     students: [...openClass.students]
       .sort((a, b) => a.roll - b.roll)
-      .map((s) => ({ ...s, status: marks.get(s.roll) || null })),
+      .map((s) => ({ roll: s.roll, name: s.name, status: marks.get(s.roll) || null })),
   };
 }
 
@@ -152,7 +162,8 @@ function studentRow(student) {
 function statusLine() {
   if (loading) return "Loading attendance…";
   if (!record) return "Could not load this day's attendance. Check your internet connection, then open the day again.";
-  if (!record.students.length) return "This class has no students yet.";
+  if (!openClass.students.length) return "This class has no students.";
+  if (!record.students.length) return "None of the students in this class now were in it on this day.";
   if (saveFailed) return "Could not save. Check your internet connection, then tap Try again.";
   if (record.saved) return `Saved ${savedTime(record.savedAt)}`;
   if (record.savedAt) return `Draft kept ${savedTime(record.savedAt)}. Tap Save once everyone is marked.`;
@@ -233,7 +244,7 @@ function saveOpenDay() {
   saving = saving.then(async () => {
     let saved = null;
     try {
-      saved = await Store.save(classId, date, students, markSaved);
+      saved = await Store.save(classId, date, [...students, ...rec.hidden], markSaved);
     } catch (error) {
       console.error(error);
     }
@@ -480,7 +491,7 @@ async function showClass(id) {
     history.replaceState(null, "", homeUrl());
     return showHome(cls || !classList ? `Could not open ${cls ? cls.name : "the class"}. Check your internet connection, then try again.` : "");
   }
-  openClass = { ...cls, students };
+  openClass = { ...cls, students: students.filter((s) => !s.removed), removed: students.filter((s) => s.removed) };
   $("class-name").textContent = cls.name;
   today = dateKey(new Date());
   showLoading(today); // clear the last class's list before the page appears
@@ -539,32 +550,38 @@ let summaryLoad = 0; // counts summary loads, so a slow one can't overwrite a ne
 // that would need over 5,000 classes.)
 const percentText = (numerator, denominator) => `${(Math.round((numerator * 10000) / denominator) / 100).toFixed(2)}%`;
 
-// For each student in the class now: days present ÷ classes taken × 100,
-// counting every saved day. Not marked on a saved day (or not yet in the
-// class that day) counts as absent.
+// For each student in the class now: days present ÷ days counted × 100.
+// A saved day counts for a student if she was in the class list that day, so
+// someone who joins later isn't marked down for the days before. In the list
+// but not marked counts as absent.
 function attendanceSummary(students, days) {
-  const rows = students.map((student) => ({
-    ...student,
-    present: days.filter((d) => d.students.some((s) => s.roll === student.roll && s.status === "present")).length,
-  }));
-  return { taken: days.length, rows, totalPresent: rows.reduce((sum, r) => sum + r.present, 0) };
+  return students.map((student) => {
+    const entries = days.map((d) => d.students.find((s) => s.roll === student.roll)).filter(Boolean);
+    return { ...student, counted: entries.length, present: entries.filter((s) => s.status === "present").length };
+  });
 }
 
-function summaryRow(row, taken) {
+// Compared in whole numbers, so rounding can't move anyone across the 75% line.
+const isLow = (row) => row.present * 100 < 75 * row.counted;
+
+function summaryRow(row) {
   const li = el("li");
+  if (!row.counted) {
+    li.append(el("span", "roll", row.roll), el("span", "name", row.name));
+    return li;
+  }
   li.append(
     el("span", "roll", row.roll),
     el("span", "name", row.name),
-    el("span", "days", `${row.present}/${taken}`),
-    // Compared in whole numbers, so rounding can't move anyone across the 75% line.
-    el("span", `percent ${row.present * 100 < 75 * taken ? "low" : "ok"}`, percentText(row.present, taken)),
+    el("span", "days", `${row.present}/${row.counted}`),
+    el("span", `percent ${isLow(row) ? "low" : "ok"}`, percentText(row.present, row.counted)),
   );
-  li.querySelector(".days").setAttribute("aria-label", `present ${row.present} of ${taken} days`);
+  li.querySelector(".days").setAttribute("aria-label", `present ${row.present} of ${row.counted} days`);
   return li;
 }
 
-function summaryList(id, rows, taken) {
-  $(id).replaceChildren(...(rows.length ? rows.map((r) => summaryRow(r, taken)) : [el("li", "nobody", "Nobody")]));
+function summaryList(id, rows) {
+  $(id).replaceChildren(...(rows.length ? rows.map(summaryRow) : [el("li", "nobody", "Nobody")]));
 }
 
 function summaryStatus(text, kind = "") {
@@ -590,20 +607,28 @@ async function showSummary() {
   if (load !== summaryLoad || openClass !== cls || $("summary-page").hidden) return;
   if (!days) return summaryStatus("Could not load the summary. Check your internet connection, then try again.", "error");
   if (!days.length) return summaryStatus("No saved days for this class yet. Drafts aren't counted until you tap Save.");
-  if (!cls.students.length) return summaryStatus("This class has no students yet.");
+  if (!cls.students.length) return summaryStatus("This class has no students.");
 
-  const { taken, rows, totalPresent } = attendanceSummary(cls.students, days);
+  const rows = attendanceSummary(cls.students, days);
+  const counted = rows.filter((r) => r.counted);
+  const total = (key) => counted.reduce((sum, r) => sum + r[key], 0);
   summaryStatus("");
-  $("class-average").textContent = percentText(totalPresent, taken * rows.length);
-  $("classes-taken").textContent = taken;
+  // All the presents ÷ all the days counted, so a student who joined yesterday
+  // doesn't pull the average as much as one who has been there all semester.
+  $("class-average").textContent = counted.length ? percentText(total("present"), total("counted")) : "–";
+  $("classes-taken").textContent = days.length;
   $("summary-note").textContent =
     `Counts every saved day for this class, ${dayMonthYear(days[0].day)} to ${dayMonthYear(days[days.length - 1].day)}. Drafts aren't counted.` +
     (dirty ? ` Your unsaved changes to ${longDate(openDate)} aren't counted.` : "");
   // Lowest percentage first, so the students in most trouble are at the top.
   // Equal percentages stay in roll-number order.
-  const sorted = [...rows].sort((a, b) => a.present - b.present || a.roll - b.roll);
-  summaryList("below-75", sorted.filter((r) => r.present * 100 < 75 * taken), taken);
-  summaryList("above-75", sorted.filter((r) => r.present * 100 >= 75 * taken), taken);
+  const sorted = counted.sort((a, b) => a.present * b.counted - b.present * a.counted || a.roll - b.roll);
+  summaryList("below-75", sorted.filter(isLow));
+  summaryList("above-75", sorted.filter((r) => !isLow(r)));
+  // Students added since the last saved day have no percentage yet.
+  const newcomers = rows.filter((r) => !r.counted);
+  summaryList("no-days", newcomers);
+  $("no-days-section").hidden = !newcomers.length;
   $("summary-body").hidden = false;
 }
 
@@ -623,7 +648,9 @@ function downloadMessage(text, isError = false) {
 
 // Plain data only: no colours, bold or totals.
 // Rows 1–3 say which class and dates, row 4 is blank, row 5 is the header,
-// then one row per student: "P" for present, "A" for absent or not marked.
+// then one row per student: "P" for present, "A" for absent or not marked, and
+// blank for days she wasn't in the class list (before joining or after leaving).
+// Removed students stay in the file if they have any marks.
 function buildWorkbook(cls, days, todayKey) {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Attendance");
@@ -632,11 +659,14 @@ function buildWorkbook(cls, days, todayKey) {
   sheet.addRow([`Downloaded on ${ddmmyyyy(todayKey)}`]);
   sheet.addRow([]);
   sheet.addRow(["Roll No", "Name", ...days.map((d) => ddmmyyyy(d.day))]);
-  const students = [...cls.students].sort((a, b) => a.roll - b.roll);
+  const entry = (day, student) => day.students.find((s) => s.roll === student.roll);
+  const removed = cls.removed.filter((student) => days.some((d) => entry(d, student)));
+  const students = [...cls.students, ...removed].sort((a, b) => a.roll - b.roll);
   for (const student of students) {
     const marks = days.map((d) => {
-      const saved = d.students.find((s) => s.roll === student.roll);
-      return saved && saved.status === "present" ? "P" : "A";
+      const saved = entry(d, student);
+      if (!saved) return null;
+      return saved.status === "present" ? "P" : "A";
     });
     sheet.addRow([student.roll, student.name, ...marks]);
   }
@@ -715,7 +745,7 @@ function clearApp() {
   openClass = classList = openDate = shownMonth = record = recordOwner = null;
   dirty = saveFailed = loading = false;
   for (const id of ["hello", "classes", "classes-message", "class-name", "day", "date", "saved", "counts", "students", "month", "days",
-                    "summary-class", "summary-status", "class-average", "classes-taken", "summary-note", "below-75", "above-75"]) {
+                    "summary-class", "summary-status", "class-average", "classes-taken", "summary-note", "below-75", "above-75", "no-days"]) {
     $(id).replaceChildren();
   }
 }

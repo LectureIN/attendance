@@ -1,5 +1,6 @@
 // The only file that knows where data is kept: three Supabase tables
-// (see supabase-setup.sql, supabase-classes.sql and supabase-saved-flag.sql).
+// (see supabase-setup.sql, supabase-classes.sql, supabase-saved-flag.sql and
+// supabase-removed-flag.sql).
 //   classes          one row per class
 //   students         one row per student per class
 //   attendance_days  one row per class per day
@@ -10,6 +11,7 @@
 //   { savedAt: ISO time, saved: true/false, students: [{ roll, name, status }] },
 // where status is "present", "absent" or null (not marked), and saved is false
 // for a draft (marks kept as the teacher taps) and true once she taps Save.
+// Classes and students are never erased, only marked as removed.
 // Every function is async and throws if it fails, so the app can tell
 // "nothing there" apart from "could not reach the data".
 const Store = (() => {
@@ -19,14 +21,14 @@ const Store = (() => {
   const classIs = (classId) => `class_id=eq.${encodeURIComponent(classId)}`;
 
   return {
-    // The teacher's classes, in home-page order: [{ id, name }].
+    // The teacher's classes, in home-page order: [{ id, name }]. Removed ones are left out.
     async classes() {
-      return request("classes", "select=id,name&order=sort_order,created_at");
+      return request("classes", "select=id,name&removed=is.false&order=sort_order,created_at");
     },
 
-    // The students in one class, by roll number: [{ roll, name }].
+    // Everyone ever in one class, by roll number: [{ roll, name, removed }].
     async students(classId) {
-      return request("students", `select=roll,name&${classIs(classId)}&order=roll`);
+      return request("students", `select=roll,name,removed&${classIs(classId)}&order=roll`);
     },
 
     // The record for one class on one day (draft or saved), or null if there's nothing yet.
