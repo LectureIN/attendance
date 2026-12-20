@@ -447,7 +447,8 @@ function classRow(cls, index) {
 
 function drawClasses(message, isError) {
   $("classes").replaceChildren(...(classList || []).map(classRow));
-  classesMessage(message || (classList && !classList.length ? "No classes yet." : ""), isError);
+  classesMessage(message || (classList && !classList.length ? "No classes yet. Tap Add class to make one." : ""), isError);
+  $("add-class").disabled = !classList;
 }
 
 async function showHome(message = "") {
@@ -527,6 +528,47 @@ $("classes").addEventListener("click", (event) => {
   if (!button) return;
   history.pushState({ fromHome: true }, "", `#class=${button.dataset.id}`);
   showRoute();
+});
+
+// Extra spaces are taken out, so "Eco  3" and "Eco 3" can't both exist.
+const tidy = (text) => text.trim().replace(/\s+/g, " ");
+const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+function formMessage(id, text, isError = false) {
+  $(id).textContent = text;
+  $(id).classList.toggle("error", isError);
+}
+
+$("add-class").addEventListener("click", () => {
+  $("new-class-form").reset();
+  formMessage("new-class-message", "");
+  $("new-class").showModal();
+  $("new-class-name").focus();
+});
+
+$("new-class-cancel").addEventListener("click", () => $("new-class").close());
+
+$("new-class-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = tidy($("new-class-name").value);
+  const problem = (text) => formMessage("new-class-message", text, true);
+  if (!name) return problem("Type a name for the class.");
+  if (classList.some((c) => sameName(c.name, name))) return problem("You already have a class with this name.");
+  $("new-class-add").disabled = $("new-class-cancel").disabled = true;
+  formMessage("new-class-message", "Adding…");
+  const change = pageChange;
+  try {
+    const cls = await Store.addClass(name);
+    if (change !== pageChange) return; // logged out meanwhile
+    classList = [...classList, cls];
+    $("new-class").close();
+    drawClasses();
+  } catch (error) {
+    console.error(error);
+    problem(Store.isTaken(error) ? "You already have a class with this name." : "Could not add the class. Check your internet connection, then try again.");
+  } finally {
+    $("new-class-add").disabled = $("new-class-cancel").disabled = false;
+  }
 });
 
 $("to-classes").addEventListener("click", async () => {
@@ -733,6 +775,7 @@ let recordOwner = null; // the teacher whose attendance is on screen
 function showLogin(message = "") {
   $("calendar").close();
   $("sure").close();
+  $("new-class").close();
   $("app").hidden = true;
   $("opening").hidden = true;
   $("login").hidden = false;

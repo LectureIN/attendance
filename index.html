@@ -36,6 +36,10 @@
         <button id="retry-classes" type="button" hidden>Try again</button>
         <ol id="classes" aria-labelledby="classes-title"></ol>
       </main>
+
+      <footer id="home-actions">
+        <button id="add-class" type="button" disabled>Add class</button>
+      </footer>
     </div>
 
     <div id="class-page" hidden>
@@ -127,6 +131,19 @@
       <p id="calendar-note"></p>
     </div>
     <button id="close-calendar" type="button">Close</button>
+  </dialog>
+
+  <dialog id="new-class" aria-labelledby="new-class-title">
+    <form id="new-class-form" class="edit-form">
+      <h2 id="new-class-title">Add class</h2>
+      <label for="new-class-name">Class name</label>
+      <input id="new-class-name" type="text" maxlength="100" autocomplete="off" required>
+      <p id="new-class-message" class="form-message error" role="alert"></p>
+      <div class="sure-buttons">
+        <button id="new-class-cancel" type="button">Cancel</button>
+        <button id="new-class-add" class="solid" type="submit">Add</button>
+      </div>
+    </form>
   </dialog>
 
   <!-- The app's own "Are you sure?" question (see askSure in app.js) -->

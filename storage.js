@@ -26,6 +26,20 @@ const Store = (() => {
       return request("classes", "select=id,name&removed=is.false&order=sort_order,created_at");
     },
 
+    // Adds a class at the end of the home page. Returns { id, name }.
+    async addClass(name) {
+      const last = await request("classes", "select=sort_order&order=sort_order.desc&limit=1");
+      const rows = await request("classes", "select=id,name", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ name, sort_order: last.length ? last[0].sort_order + 1 : 1 }),
+      });
+      return rows[0];
+    },
+
+    // Whether a save failed because that name or roll number is already used.
+    isTaken: (error) => error.message.includes("23505"), // the database's code for "already exists"
+
     // Everyone ever in one class, by roll number: [{ roll, name, removed }].
     async students(classId) {
       return request("students", `select=roll,name,removed&${classIs(classId)}&order=roll`);

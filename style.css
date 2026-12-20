@@ -158,6 +158,32 @@ main { padding: 16px; }
 #classes button::after { content: "\203A"; margin-left: auto; color: var(--muted); font-size: 26px; }
 #classes .number { flex: none; width: 26px; color: var(--muted); font-weight: 400; }
 
+/* The bar sits at the bottom of the screen even when the list is short. It takes
+   up room of its own in the page, so it never covers the last class. */
+#home { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+#home main { flex: 1; }
+#home-actions button { flex: 1; min-height: 52px; font-size: 17px; }
+.solid, #add-class { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+/* Forms: new class, edit class */
+.edit-form label { display: block; margin-bottom: 6px; font-weight: 600; }
+.edit-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid #8792ab;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+.edit-form input:focus-visible { outline: 3px solid #6f9bea; outline-offset: 1px; }
+.form-message { min-height: 36px; padding: 8px 0; color: var(--present); font-size: 14px; font-weight: 600; }
+.form-message.error { color: var(--absent); }
+#new-class { padding: 20px; }
+#new-class h2 { margin-bottom: 14px; font-size: 20px; }
+
 /* Summary */
 #summary-status { color: var(--muted); }
 #summary-status.loading::before {
