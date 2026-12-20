@@ -420,6 +420,8 @@ let pageChange = 0;   // counts page changes, so a slow load can't show an old p
 // "#class=<id>&summary" is that class's summary page.
 const classFromUrl = () => new URLSearchParams(location.hash.slice(1)).get("class");
 const summaryInUrl = () => new URLSearchParams(location.hash.slice(1)).has("summary");
+// "#edit" is the home page asking which class to edit; "#class=<id>&edit" is that class's edit page.
+const editInUrl = () => new URLSearchParams(location.hash.slice(1)).has("edit");
 const homeUrl = () => location.pathname + location.search;
 
 function showPage(page) {
@@ -427,6 +429,7 @@ function showPage(page) {
   $("home").hidden = page !== "home";
   $("class-page").hidden = page !== "class";
   $("summary-page").hidden = page !== "summary";
+  $("edit-page").hidden = page !== "edit";
   window.scrollTo(0, 0);
 }
 
@@ -448,12 +451,18 @@ function classRow(cls, index) {
 function drawClasses(message, isError) {
   $("classes").replaceChildren(...(classList || []).map(classRow));
   classesMessage(message || (classList && !classList.length ? "No classes yet. Tap Add class to make one." : ""), isError);
+  const picking = editInUrl() && !classFromUrl();
+  $("classes-title").textContent = picking ? "Pick a class to edit" : "Your classes";
+  $("home").classList.toggle("picking", picking);
+  $("add-class").hidden = $("edit-classes").hidden = picking;
+  $("cancel-edit").hidden = !picking;
   $("add-class").disabled = !classList;
+  $("edit-classes").disabled = !classList || !classList.length;
 }
 
 async function showHome(message = "") {
   const change = ++pageChange;
-  openClass = openDate = record = shownMonth = null;
+  openClass = openDate = record = shownMonth = editing = null;
   $("hello").textContent = `Hello, ${TEACHER_NAME}`;
   $("retry-classes").hidden = true;
   drawClasses(message || (classList ? "" : "Loading your classes…"), Boolean(message));
@@ -472,6 +481,8 @@ async function showHome(message = "") {
   classList = list;
   drawClasses(message, Boolean(message));
 }
+
+const splitStudents = (students) => ({ students: students.filter((s) => !s.removed), removed: students.filter((s) => s.removed) });
 
 async function showClass(id) {
   const change = ++pageChange;
@@ -492,7 +503,8 @@ async function showClass(id) {
     history.replaceState(null, "", homeUrl());
     return showHome(cls || !classList ? `Could not open ${cls ? cls.name : "the class"}. Check your internet connection, then try again.` : "");
   }
-  openClass = { ...cls, students: students.filter((s) => !s.removed), removed: students.filter((s) => s.removed) };
+  openClass = { ...cls, ...splitStudents(students) };
+  editing = null;
   $("class-name").textContent = cls.name;
   today = dateKey(new Date());
   showLoading(today); // clear the last class's list before the page appears
@@ -503,7 +515,7 @@ async function showClass(id) {
 
 async function showRoute() {
   const id = classFromUrl();
-  if (openClass && id === openClass.id) {
+  if (openClass && id === openClass.id && !editInUrl()) {
     // Between a class and its summary. The class page keeps its state, so
     // there's nothing to lose and no need to ask.
     if (summaryInUrl()) showSummary();
@@ -515,7 +527,8 @@ async function showRoute() {
     history.pushState({ fromHome: true }, "", `#class=${openClass.id}`);
     return;
   }
-  if (id) showClass(id);
+  if (id && editInUrl()) showEdit(id);
+  else if (id) showClass(id);
   else showHome();
 }
 
@@ -526,7 +539,9 @@ window.addEventListener("popstate", () => {
 $("classes").addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (!button) return;
-  history.pushState({ fromHome: true }, "", `#class=${button.dataset.id}`);
+  // While picking, the edit page takes the place of "#edit", so Back goes straight home.
+  if (editInUrl()) history.replaceState(history.state, "", `#class=${button.dataset.id}&edit`);
+  else history.pushState({ fromHome: true }, "", `#class=${button.dataset.id}`);
   showRoute();
 });
 
@@ -571,17 +586,90 @@ $("new-class-form").addEventListener("submit", async (event) => {
   }
 });
 
-$("to-classes").addEventListener("click", async () => {
-  if (!(await mayLeaveDay())) return;
+function backToHome() {
   if (history.state && history.state.fromHome) {
     history.back(); // the same as the phone's back button
   } else {
     history.replaceState(null, "", homeUrl());
     showRoute();
   }
+}
+
+$("to-classes").addEventListener("click", async () => {
+  if (await mayLeaveDay()) backToHome();
 });
 
+$("edit-classes").addEventListener("click", () => {
+  history.pushState({ fromHome: true }, "", "#edit");
+  showRoute();
+});
+$("cancel-edit").addEventListener("click", backToHome);
+
 $("retry-classes").addEventListener("click", () => showHome());
+
+// ---------- Edit class ----------
+
+let editing = null; // the class on the edit page: { id, name, students, removed }
+
+async function showEdit(id) {
+  const change = ++pageChange;
+  openClass = openDate = record = shownMonth = editing = null;
+  $("edit-body").hidden = true;
+  $("edit-status").textContent = "Opening class…";
+  $("edit-status").classList.remove("error");
+  showPage("edit");
+  let cls = null;
+  let students = null;
+  try {
+    if (!classList) classList = await Store.classes();
+    cls = classList.find((c) => c.id === id);
+    if (cls) students = await Store.students(id);
+  } catch (error) {
+    console.error(error);
+  }
+  if (change !== pageChange) return;
+  if (!students) {
+    if (classList && !cls) {
+      // Not one of this teacher's classes: go home instead.
+      history.replaceState(null, "", homeUrl());
+      return showHome();
+    }
+    $("edit-status").textContent = "Could not open the class. Check your internet connection, then go back and try again.";
+    $("edit-status").classList.add("error");
+    return;
+  }
+  editing = { ...cls, ...splitStudents(students) };
+  $("edit-status").textContent = "";
+  $("edit-name").value = cls.name;
+  formMessage("rename-message", "");
+  $("edit-body").hidden = false;
+}
+
+const OFFLINE = "Check your internet connection, then try again.";
+
+$("edit-back").addEventListener("click", backToHome);
+
+$("rename-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const cls = editing;
+  const name = tidy($("edit-name").value);
+  const problem = (text) => formMessage("rename-message", text, true);
+  if (!name) return problem("Type a name for the class.");
+  if (classList.some((c) => c.id !== cls.id && sameName(c.name, name))) return problem("You already have a class with this name.");
+  $("rename").disabled = true;
+  formMessage("rename-message", "Saving…");
+  try {
+    await Store.renameClass(cls.id, name);
+    if (classList) classList = classList.map((c) => (c.id === cls.id ? { ...c, name } : c));
+    cls.name = name;
+    if (editing === cls) formMessage("rename-message", "Name saved.");
+  } catch (error) {
+    console.error(error);
+    if (editing === cls) problem(Store.isTaken(error) ? "You already have a class with this name." : `Could not save the name. ${OFFLINE}`);
+  } finally {
+    $("rename").disabled = false;
+  }
+});
 
 // ---------- Summary ----------
 
@@ -785,12 +873,14 @@ function showLogin(message = "") {
 // Clears everything on screen, so the next person on this phone sees nothing.
 function clearApp() {
   pageChange++;
-  openClass = classList = openDate = shownMonth = record = recordOwner = null;
+  openClass = editing = classList = openDate = shownMonth = record = recordOwner = null;
   dirty = saveFailed = loading = false;
   for (const id of ["hello", "classes", "classes-message", "class-name", "day", "date", "saved", "counts", "students", "month", "days",
-                    "summary-class", "summary-status", "class-average", "classes-taken", "summary-note", "below-75", "above-75", "no-days"]) {
+                    "summary-class", "summary-status", "class-average", "classes-taken", "summary-note", "below-75", "above-75", "no-days", "edit-status"]) {
     $(id).replaceChildren();
   }
+  $("edit-name").value = "";
+  $("edit-body").hidden = true;
 }
 
 function showApp() {

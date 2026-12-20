@@ -20,6 +20,16 @@ const Store = (() => {
   const recordColumns = "select=saved_at,saved,students";
   const classIs = (classId) => `class_id=eq.${encodeURIComponent(classId)}`;
 
+  // Changes one existing row. If nothing matched, that counts as a failure.
+  async function changeOne(table, query, changes) {
+    const rows = await request(table, query, {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify(changes),
+    });
+    if (rows.length !== 1) throw new Error(`Nothing to change in ${table}`);
+  }
+
   return {
     // The teacher's classes, in home-page order: [{ id, name }]. Removed ones are left out.
     async classes() {
@@ -35,6 +45,10 @@ const Store = (() => {
         body: JSON.stringify({ name, sort_order: last.length ? last[0].sort_order + 1 : 1 }),
       });
       return rows[0];
+    },
+
+    async renameClass(classId, name) {
+      await changeOne("classes", `id=eq.${encodeURIComponent(classId)}`, { name });
     },
 
     // Whether a save failed because that name or roll number is already used.

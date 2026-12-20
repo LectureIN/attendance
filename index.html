@@ -39,7 +39,34 @@
 
       <footer id="home-actions">
         <button id="add-class" type="button" disabled>Add class</button>
+        <button id="edit-classes" type="button" disabled>Edit</button>
+        <button id="cancel-edit" type="button" hidden>Cancel</button>
       </footer>
+    </div>
+
+    <div id="edit-page" hidden>
+      <header>
+        <div class="class-bar">
+          <button id="edit-back" type="button">&#8592; Classes</button>
+        </div>
+        <div class="top-bar">
+          <h1>Edit class</h1>
+        </div>
+      </header>
+
+      <main>
+        <p id="edit-status" role="status"></p>
+        <div id="edit-body" hidden>
+          <form id="rename-form" class="edit-form">
+            <label for="edit-name">Class name</label>
+            <div class="field-row">
+              <input id="edit-name" type="text" maxlength="100" autocomplete="off" required>
+              <button id="rename" class="solid" type="submit">Save</button>
+            </div>
+            <p id="rename-message" class="form-message" role="status"></p>
+          </form>
+        </div>
+      </main>
     </div>
 
     <div id="class-page" hidden>
