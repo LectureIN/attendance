@@ -131,7 +131,7 @@ main { padding: 16px; }
   padding: 8px 0;
   border-top: 1px solid var(--line);
 }
-.roll { flex: none; width: 26px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.roll { flex: none; min-width: 26px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .name { flex: 1; min-width: 0; overflow-wrap: break-word; }
 #students button { flex: none; padding: 0 10px; font-size: 14px; }
 #students .present[aria-pressed="true"] { background: var(--present); border-color: var(--present); color: #fff; }
@@ -183,6 +183,21 @@ main { padding: 16px; }
 .form-message.error { color: var(--absent); }
 .field-row { display: flex; gap: 8px; }
 .field-row button { flex: none; min-width: 76px; }
+#edit-body h2 { font-size: 18px; }
+#student-form { margin-top: 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+#student-form h2 { margin-bottom: 10px; }
+.roll-field { flex: none; width: 92px; }
+.name-field { flex: 1; min-width: 0; }
+#add-student { width: 100%; min-height: 48px; margin-top: 12px; }
+#edit-count { margin-top: 8px; padding-bottom: 8px; }
+#edit-students li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
 #edit-status { color: var(--muted); }
 #edit-status.error { color: var(--absent); font-weight: 600; }
 #new-class { padding: 20px; }

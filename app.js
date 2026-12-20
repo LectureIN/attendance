@@ -162,7 +162,7 @@ function studentRow(student) {
 function statusLine() {
   if (loading) return "Loading attendance…";
   if (!record) return "Could not load this day's attendance. Check your internet connection, then open the day again.";
-  if (!openClass.students.length) return "This class has no students.";
+  if (!openClass.students.length) return "This class has no students. To add some, go back to Classes and tap Edit.";
   if (!record.students.length) return "None of the students in this class now were in it on this day.";
   if (saveFailed) return "Could not save. Check your internet connection, then tap Try again.";
   if (record.saved) return `Saved ${savedTime(record.savedAt)}`;
@@ -577,7 +577,9 @@ $("new-class-form").addEventListener("submit", async (event) => {
     if (change !== pageChange) return; // logged out meanwhile
     classList = [...classList, cls];
     $("new-class").close();
-    drawClasses();
+    // Straight to its edit page, to add the students.
+    history.pushState({ fromHome: true }, "", `#class=${cls.id}&edit`);
+    showRoute();
   } catch (error) {
     console.error(error);
     problem(Store.isTaken(error) ? "You already have a class with this name." : "Could not add the class. Check your internet connection, then try again.");
@@ -642,7 +644,28 @@ async function showEdit(id) {
   $("edit-status").textContent = "";
   $("edit-name").value = cls.name;
   formMessage("rename-message", "");
+  $("student-form").reset();
+  formMessage("student-message", "");
+  drawEditStudents();
+  suggestRoll();
   $("edit-body").hidden = false;
+}
+
+function editRow(student) {
+  const row = el("li");
+  row.append(el("span", "roll", student.roll), el("span", "name", student.name));
+  return row;
+}
+
+function drawEditStudents() {
+  editing.students.sort((a, b) => a.roll - b.roll);
+  $("edit-count").textContent = `Students (${editing.students.length})`;
+  $("edit-students").replaceChildren(...editing.students.map(editRow));
+}
+
+// Fills in the next roll number after the highest one ever used in the class.
+function suggestRoll() {
+  $("new-roll").value = Math.max(0, ...[...editing.students, ...editing.removed].map((s) => s.roll)) + 1;
 }
 
 const OFFLINE = "Check your internet connection, then try again.";
@@ -668,6 +691,40 @@ $("rename-form").addEventListener("submit", async (event) => {
     if (editing === cls) problem(Store.isTaken(error) ? "You already have a class with this name." : `Could not save the name. ${OFFLINE}`);
   } finally {
     $("rename").disabled = false;
+  }
+});
+
+$("student-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const cls = editing;
+  const rollText = $("new-roll").value.trim();
+  const roll = Number(rollText);
+  const name = tidy($("new-student").value);
+  const message = (text, isError) => {
+    if (editing === cls) formMessage("student-message", text, isError);
+  };
+  if (!/^\d+$/.test(rollText) || roll < 1) return message("The roll number must be a whole number, 1 or more.", true);
+  if (!name) return message("Type the student's name.", true);
+  const same = cls.students.find((s) => s.roll === roll);
+  if (same) return message(`Roll number ${roll} is already ${same.name}.`, true);
+  const before = cls.removed.find((s) => s.roll === roll);
+  if (before) return message(`Roll number ${roll} belonged to ${before.name}, who was removed. Use a different number.`, true);
+  $("add-student").disabled = true;
+  message("Adding…");
+  try {
+    await Store.addStudent(cls.id, roll, name);
+    cls.students.push({ roll, name, removed: false });
+    if (editing !== cls) return;
+    drawEditStudents();
+    suggestRoll();
+    $("new-student").value = "";
+    $("new-student").focus(); // ready for the next one
+    message(`Added ${roll}. ${name}.`);
+  } catch (error) {
+    console.error(error);
+    message(Store.isTaken(error) ? `Roll number ${roll} is already used in this class. Go back and open the class again to see it.` : `Could not add the student. ${OFFLINE}`, true);
+  } finally {
+    $("add-student").disabled = false;
   }
 });
 
@@ -876,10 +933,10 @@ function clearApp() {
   openClass = editing = classList = openDate = shownMonth = record = recordOwner = null;
   dirty = saveFailed = loading = false;
   for (const id of ["hello", "classes", "classes-message", "class-name", "day", "date", "saved", "counts", "students", "month", "days",
-                    "summary-class", "summary-status", "class-average", "classes-taken", "summary-note", "below-75", "above-75", "no-days", "edit-status"]) {
+                    "summary-class", "summary-status", "class-average", "classes-taken", "summary-note", "below-75", "above-75", "no-days", "edit-status", "edit-count", "edit-students", "rename-message", "student-message"]) {
     $(id).replaceChildren();
   }
-  $("edit-name").value = "";
+  $("edit-name").value = $("new-roll").value = $("new-student").value = "";
   $("edit-body").hidden = true;
 }
 

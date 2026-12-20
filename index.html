@@ -65,6 +65,25 @@
             </div>
             <p id="rename-message" class="form-message" role="status"></p>
           </form>
+
+          <form id="student-form" class="edit-form">
+            <h2>Add student</h2>
+            <div class="field-row">
+              <div class="roll-field">
+                <label for="new-roll">Roll no.</label>
+                <input id="new-roll" type="text" inputmode="numeric" maxlength="9" autocomplete="off" required>
+              </div>
+              <div class="name-field">
+                <label for="new-student">Name</label>
+                <input id="new-student" type="text" maxlength="100" autocomplete="off" autocapitalize="words" required>
+              </div>
+            </div>
+            <button id="add-student" class="solid" type="submit">Add student</button>
+            <p id="student-message" class="form-message" role="status"></p>
+          </form>
+
+          <h2 id="edit-count"></h2>
+          <ol id="edit-students" aria-labelledby="edit-count"></ol>
         </div>
       </main>
     </div>

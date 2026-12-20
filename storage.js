@@ -51,6 +51,15 @@ const Store = (() => {
       await changeOne("classes", `id=eq.${encodeURIComponent(classId)}`, { name });
     },
 
+    // Fails if the roll number was ever used in this class (see isTaken).
+    async addStudent(classId, roll, name) {
+      await request("students", "select=roll", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ class_id: classId, roll, name }),
+      });
+    },
+
     // Whether a save failed because that name or roll number is already used.
     isTaken: (error) => error.message.includes("23505"), // the database's code for "already exists"
 
