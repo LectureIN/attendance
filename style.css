@@ -5,8 +5,8 @@
   --paper: #ffffff;
   --present: #17734a;
   --absent: #b3261e;
-  --brand: linear-gradient(to right, #0f766e, #6d28d9); /* dark enough for white text all the way across */
-  --brand-ink: #4c1d95;
+  --brand: linear-gradient(to right, #0f766e, #6d28d9); /* sign-in screen only; dark enough for white text */
+  --bar: #2a2650; /* top and bottom bars, and the solid buttons that match them */
 }
 
 * { box-sizing: border-box; }
@@ -94,7 +94,7 @@ header {
   top: 0;
   z-index: 1;
   padding-top: env(safe-area-inset-top);
-  background: var(--brand);
+  background: var(--bar);
   color: #fff;
 }
 .top-bar, #past-bar {
@@ -197,7 +197,7 @@ main { padding: 16px; }
 #home { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 #home main { flex: 1; }
 #home-actions button { flex: 1; min-height: 52px; font-size: 17px; }
-.solid { background: var(--ink); border-color: var(--ink); color: #fff; }
+.solid { background: var(--bar); border-color: var(--bar); color: #fff; }
 
 /* Forms: new class, edit class */
 .edit-form label { display: block; margin-bottom: 6px; font-weight: 600; }
@@ -293,8 +293,8 @@ main { padding: 16px; }
   width: 100%;
   min-height: 56px;
   margin-top: 28px;
-  background: var(--ink);
-  border-color: var(--ink);
+  background: var(--bar);
+  border-color: var(--bar);
   color: #fff;
   font-size: 18px;
 }
@@ -314,13 +314,13 @@ footer {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-  background: var(--brand);
+  background: var(--bar);
   color: #fff;
 }
-/* On the gradient: the main button is solid white, others are outlined. A button
+/* On the dark bar: the main button is solid white, others are outlined. A button
    that can't be tapped yet is faint, with no outline. */
 footer button { background: transparent; border-color: rgb(255 255 255 / .7); color: #fff; }
-#add-class, #save-day, #retry-save { background: #fff; border-color: #fff; color: var(--brand-ink); }
+#add-class, #save-day, #retry-save { background: #fff; border-color: #fff; color: var(--bar); }
 #add-class:disabled, #save-day:disabled {
   opacity: 1;
   background: rgb(255 255 255 / .15);
@@ -390,6 +390,6 @@ dialog::backdrop { background: rgb(20 27 45 / .55); }
 #sure p { padding: 8px 0 20px; color: var(--muted); }
 .sure-buttons { display: flex; gap: 10px; }
 .sure-buttons button { flex: 1; min-height: 52px; font-size: 17px; }
-#sure-yes { background: var(--ink); border-color: var(--ink); color: #fff; }
+#sure-yes { background: var(--bar); border-color: var(--bar); color: #fff; }
 #sure-yes.present { background: var(--present); border-color: var(--present); }
 #sure-yes.absent { background: var(--absent); border-color: var(--absent); }
