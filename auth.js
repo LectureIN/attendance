@@ -1,12 +1,20 @@
-// Login, log out, and the connection to Supabase.
-// The password goes straight to Supabase and is never stored. What stays on the
-// phone is a login pass that Supabase issues, so the teacher stays logged in.
+// Sign in with Google, log out, and the connection to Supabase.
+// Signing in happens on Google's own page, so this app never sees a password.
+// What stays on the phone is a login pass that Supabase issues, renewed by itself,
+// so the teacher stays signed in until she logs out.
+//
+// How it goes: the button sends her to Google (startGoogle). Google and Supabase
+// send her back here with a one-time code in the address, which is swapped for the
+// login pass (finishGoogle). The code only works together with a secret that never
+// left this phone, so a copied address is useless to anyone else.
 const Auth = (() => {
   const PROJECT_URL = "https://fugcasgbvfioctniimns.supabase.co";
   // The publishable key is meant to be visible in web pages. What it can do is
   // decided by the database's access rules. Never put the secret key here.
   const PUBLISHABLE_KEY = "sb_publishable_LBFOK7JacQy_H9X3duIdzQ_yaJQz-ld";
-  const SESSION_KEY = "attendance-session";
+  const SESSION_KEY = "attendance-google-session";
+  const SECRET_KEY = "attendance-google-secret"; // only there while she is on Google's page
+  localStorage.removeItem("attendance-session"); // the old demo login, if this phone has it
 
   let onEnded = () => {};
   let userId = null; // the teacher this page is open for
@@ -64,6 +72,15 @@ const Auth = (() => {
     });
   }
 
+  const base64Url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+  // What Google and Supabase sent back: normally after "?", but some errors come after "#".
+  let returned = new URLSearchParams(location.search);
+  if (!returned.has("code") && !returned.has("error")) {
+    const afterHash = new URLSearchParams(location.hash.slice(1));
+    if (afterHash.has("error")) returned = afterHash;
+  }
+
   userId = readSession()?.userId || null;
 
   return {
@@ -74,23 +91,54 @@ const Auth = (() => {
       onEnded = callback;
     },
 
+    // Leaves this page for Google's sign-in page.
+    async startGoogle() {
+      const secret = base64Url(crypto.getRandomValues(new Uint8Array(48)));
+      const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
+      localStorage.setItem(SECRET_KEY, secret);
+      location.assign(`${PROJECT_URL}/auth/v1/authorize?` + new URLSearchParams({
+        provider: "google",
+        redirect_to: location.origin + location.pathname,
+        code_challenge: base64Url(new Uint8Array(hash)),
+        code_challenge_method: "s256",
+      }));
+    },
+
+    // Whether this page was opened by coming back from Google.
+    returning: () => Boolean(returned.get("code") || returned.get("error")),
+
+    // Finishes signing in after coming back from Google.
     // Returns null if it worked, or a message to show the teacher.
-    async logIn(email, password) {
+    async finishGoogle() {
+      const code = returned.get("code");
+      const error = returned.get("error");
+      const reason = returned.get("error_description") || "";
+      const secret = localStorage.getItem(SECRET_KEY);
+      localStorage.removeItem(SECRET_KEY);
+      // The code works only once, so take it out of the address before anything else.
+      returned = new URLSearchParams();
+      history.replaceState(null, "", location.pathname);
+      if (error) {
+        console.error(error, reason);
+        if (/signups? not allowed/i.test(reason)) return "New teachers can't sign in yet. New sign-ups are turned off in Supabase.";
+        if (error === "access_denied") return "Sign-in was cancelled. Tap the button to try again.";
+        return "Google sign-in didn't work. Please try again.";
+      }
+      if (!secret) return "Sign-in wasn't finished. Please try again.";
       try {
-        const response = await requestSession("password", { email, password });
+        const response = await requestSession("pkce", { auth_code: code, code_verifier: secret });
         const data = await response.json();
         if (response.ok) {
           userId = storeSession(data).userId;
           return null;
         }
-        if (data.error_code === "invalid_credentials") return "Wrong email or password.";
-        if (data.error_code === "email_not_confirmed") return "This email hasn't been confirmed in Supabase yet.";
-        if (response.status === 429) return "Too many tries. Wait a few minutes, then try again.";
         console.error(data);
-      } catch (error) {
-        console.error(error);
+        if (response.status === 429) return "Too many tries. Wait a few minutes, then try again.";
+        return "Sign-in wasn't finished. Please try again.";
+      } catch (problem) {
+        console.error(problem);
+        return "Could not sign in. Check your internet connection and try again.";
       }
-      return "Could not log in. Check your internet connection and try again.";
     },
 
     // Logs out on this phone, even with no internet.

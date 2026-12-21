@@ -974,8 +974,6 @@ $("summary-back").addEventListener("click", () => {
 
 // ---------- Login and log out ----------
 
-let recordOwner = null; // the teacher whose attendance is on screen
-
 function showLogin(message = "") {
   $("calendar").close();
   $("sure").close();
@@ -989,7 +987,7 @@ function showLogin(message = "") {
 // Clears everything on screen, so the next person on this phone sees nothing.
 function clearApp() {
   pageChange++;
-  openClass = editing = classList = openDate = shownMonth = record = recordOwner = null;
+  openClass = editing = classList = openDate = shownMonth = record = null;
   dirty = saveFailed = loading = false;
   for (const id of ["hello", "classes", "classes-message", "class-name", "day", "date", "saved", "counts", "students", "month", "days",
                     "summary-class", "summary-status", "class-average", "classes-taken", "summary-note", "below-75", "above-75", "no-days", "edit-status", "edit-count", "edit-students", "rename-message", "student-message", "remove-message", "delete-message"]) {
@@ -1003,25 +1001,24 @@ function showApp() {
   $("login").hidden = true;
   $("opening").hidden = true;
   $("app").hidden = false;
-  // If the login ran out before a change was saved, the same teacher gets it back.
-  if (dirty && record && recordOwner === Auth.userId()) return refresh();
   clearApp();
-  recordOwner = Auth.userId();
   showRoute();
 }
 
-$("login-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  $("log-in").disabled = true;
+$("google").addEventListener("click", async () => {
+  $("google").disabled = true;
   $("login-message").textContent = "";
-  const problem = await Auth.logIn($("email").value.trim(), $("password").value);
-  $("log-in").disabled = false;
-  if (problem) {
-    $("login-message").textContent = problem;
-    return;
+  try {
+    await Auth.startGoogle();
+  } catch (error) {
+    console.error(error);
+    $("google").disabled = false;
+    $("login-message").textContent = "Could not open Google sign-in. Please try again.";
   }
-  $("login-form").reset();
-  showApp();
+});
+// Coming back with the phone's back button can show this page just as it was left.
+window.addEventListener("pageshow", () => {
+  $("google").disabled = false;
 });
 
 $("log-out").addEventListener("click", async () => {
@@ -1032,31 +1029,21 @@ $("log-out").addEventListener("click", async () => {
   await Auth.logOut();
   clearApp();
   history.replaceState(null, "", homeUrl());
-  needLogin();
+  showLogin();
 });
 
-// ---------- Demo mode ----------
-// When demo-login.js has an email and password, the app signs in as that account
-// by itself instead of showing the login screen. Empty them to bring the screen back.
+// ---------- Start ----------
 
-const demoMode = Boolean(DEMO_LOGIN.email && DEMO_LOGIN.password);
+Auth.whenEnded(() => showLogin("Please sign in again."));
 
-async function logInAsDemo() {
-  $("calendar").close();
-  $("login").hidden = true;
-  $("app").hidden = true;
-  $("opening").hidden = false;
-  const problem = await Auth.logIn(DEMO_LOGIN.email, DEMO_LOGIN.password);
-  if (problem) showLogin(`Automatic login failed. ${problem}`);
-  else showApp();
+async function start() {
+  if (Auth.returning()) {
+    $("opening").hidden = false;
+    const problem = await Auth.finishGoogle();
+    if (problem && !Auth.userId()) return showLogin(problem);
+  }
+  if (Auth.userId()) showApp();
+  else showLogin();
 }
 
-function needLogin(message) {
-  if (demoMode) logInAsDemo();
-  else showLogin(message);
-}
-
-Auth.whenEnded(() => needLogin("Please log in again."));
-
-if (Auth.userId()) showApp();
-else needLogin();
+start();

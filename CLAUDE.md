@@ -8,7 +8,7 @@ A new number makes browsers fetch the new files instead of reusing old copies.
 Before every push to GitHub:
 
 1. In `index.html`, raise the number by one (`?v=2` becomes `?v=3`) on every link that has one:
-   `style.css`, `demo-login.js`, `auth.js`, `storage.js` and `app.js`.
+   `style.css`, `auth.js`, `storage.js` and `app.js`.
 2. Keep the number the same on all of them, so a new file never runs with an old one.
 3. Commit that change, then push.
 
