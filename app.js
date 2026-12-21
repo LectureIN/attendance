@@ -1,7 +1,5 @@
 const $ = (id) => document.getElementById(id);
 
-const TEACHER_NAME = "Teacher"; // placeholder until teachers' names are stored
-
 // The class on screen: { id, name, students, removed }, or null on the home page.
 // "students" are in the class now. "removed" were taken out: they're hidden on
 // every screen, but their past marks are kept and still go in the Excel file.
@@ -449,21 +447,22 @@ function classRow(cls, index) {
 }
 
 function drawClasses(message, isError) {
+  const picking = editInUrl() && !classFromUrl(); // the Edit screen: her name, and which class to edit
   $("classes").replaceChildren(...(classList || []).map(classRow));
-  classesMessage(message || (classList && !classList.length ? "No classes yet. Tap Add class to make one." : ""), isError);
-  const picking = editInUrl() && !classFromUrl();
+  classesMessage(message || (classList && !classList.length ? `No classes yet.${picking ? "" : " Tap Add class to make one."}` : ""), isError);
   $("classes-title").textContent = picking ? "Pick a class to edit" : "Your classes";
-  $("home").classList.toggle("picking", picking);
+  $("teacher-form").hidden = !picking;
   $("add-class").hidden = $("edit-classes").hidden = picking;
-  $("cancel-edit").hidden = !picking;
+  $("done-editing").hidden = !picking;
   $("add-class").disabled = !classList;
-  $("edit-classes").disabled = !classList || !classList.length;
 }
 
 async function showHome(message = "") {
   const change = ++pageChange;
   openClass = openDate = record = shownMonth = editing = null;
-  $("hello").textContent = `Hello, ${TEACHER_NAME}`;
+  $("hello").textContent = `Hello, ${Auth.teacherName()}`;
+  $("teacher-name").value = Auth.teacherName();
+  formMessage("teacher-message", "");
   $("retry-classes").hidden = true;
   drawClasses(message || (classList ? "" : "Loading your classes…"), Boolean(message));
   showPage("home");
@@ -605,7 +604,7 @@ $("edit-classes").addEventListener("click", () => {
   history.pushState({ fromHome: true }, "", "#edit");
   showRoute();
 });
-$("cancel-edit").addEventListener("click", backToHome);
+$("done-editing").addEventListener("click", backToHome);
 
 $("retry-classes").addEventListener("click", () => showHome());
 
@@ -980,6 +979,7 @@ function showLogin(message = "") {
   $("new-class").close();
   $("app").hidden = true;
   $("opening").hidden = true;
+  $("name-page").hidden = true;
   $("login").hidden = false;
   $("login-message").textContent = message;
 }
@@ -990,15 +990,73 @@ function clearApp() {
   openClass = editing = classList = openDate = shownMonth = record = null;
   dirty = saveFailed = loading = false;
   for (const id of ["hello", "classes", "classes-message", "class-name", "day", "date", "saved", "counts", "students", "month", "days",
-                    "summary-class", "summary-status", "class-average", "classes-taken", "summary-note", "below-75", "above-75", "no-days", "edit-status", "edit-count", "edit-students", "rename-message", "student-message", "remove-message", "delete-message"]) {
+                    "summary-class", "summary-status", "class-average", "classes-taken", "summary-note", "below-75", "above-75", "no-days", "edit-status", "edit-count", "edit-students", "rename-message", "student-message", "remove-message", "delete-message", "first-name-message", "teacher-message"]) {
     $(id).replaceChildren();
   }
-  $("edit-name").value = $("new-roll").value = $("new-student").value = "";
+  $("edit-name").value = $("new-roll").value = $("new-student").value = $("first-name").value = $("teacher-name").value = "";
   $("edit-body").hidden = true;
 }
 
+// The first time she signs in, ask for her name before showing the app.
+async function openApp() {
+  if (!Auth.teacherName()) {
+    $("login").hidden = true;
+    $("opening").hidden = false;
+    try {
+      await Auth.fetchNames();
+    } catch (error) {
+      console.error(error);
+    }
+    if (!Auth.userId()) return; // the login has ended, and the sign-in screen is showing
+    if (!Auth.teacherName()) return showNamePage();
+  }
+  showApp();
+}
+
+function showNamePage() {
+  clearApp();
+  $("opening").hidden = true;
+  $("first-name").value = Auth.googleName();
+  $("name-page").hidden = false;
+}
+
+// Used by both places a name can be typed. Returns true if it was saved.
+async function saveTeacherName(inputId, buttonId, messageId) {
+  const name = tidy($(inputId).value);
+  if (!name) {
+    formMessage(messageId, "Type your name.", true);
+    return false;
+  }
+  $(buttonId).disabled = true;
+  formMessage(messageId, "Saving…");
+  try {
+    await Auth.saveTeacherName(name);
+    return true;
+  } catch (error) {
+    console.error(error);
+    formMessage(messageId, `Could not save your name. ${OFFLINE}`, true);
+    return false;
+  } finally {
+    $(buttonId).disabled = false;
+  }
+}
+
+$("name-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (await saveTeacherName("first-name", "continue", "first-name-message")) showApp();
+});
+
+$("teacher-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!(await saveTeacherName("teacher-name", "save-teacher", "teacher-message"))) return;
+  $("teacher-name").value = Auth.teacherName();
+  $("hello").textContent = `Hello, ${Auth.teacherName()}`;
+  formMessage("teacher-message", "Name saved.");
+});
+
 function showApp() {
   $("login").hidden = true;
+  $("name-page").hidden = true;
   $("opening").hidden = true;
   $("app").hidden = false;
   clearApp();
@@ -1042,7 +1100,7 @@ async function start() {
     const problem = await Auth.finishGoogle();
     if (problem && !Auth.userId()) return showLogin(problem);
   }
-  if (Auth.userId()) showApp();
+  if (Auth.userId()) openApp();
   else showLogin();
 }
 

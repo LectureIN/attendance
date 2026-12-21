@@ -27,12 +27,20 @@ const Auth = (() => {
     }
   }
 
+  // teacherName is the name she chose, "" if she hasn't yet. It's kept with her
+  // account in Supabase, so it's the same on every phone she signs in on.
+  function namesOf(user) {
+    const details = user.user_metadata || {};
+    return { teacherName: details.teacher_name || "", googleName: details.full_name || details.name || "" };
+  }
+
   function storeSession(data) {
     const session = {
       userId: data.user.id,
       accessToken: data.access_token,
       refreshToken: data.refresh_token,
       expiresAt: Date.now() + data.expires_in * 1000,
+      ...namesOf(data.user),
     };
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
     return session;
@@ -57,6 +65,16 @@ const Auth = (() => {
 
   const requestSession = (type, body) =>
     send(`/auth/v1/token?grant_type=${type}`, { method: "POST", body: JSON.stringify(body) });
+
+  // Keeps the names on this phone up to date. Locked, like accessToken below, so it
+  // can't overwrite a login pass that is being renewed.
+  function keepNames(user) {
+    return navigator.locks.request(SESSION_KEY, () => {
+      const session = readSession();
+      if (session?.userId !== user.id) return;
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ ...session, ...namesOf(user) }));
+    });
+  }
 
   // The access pass lasts about an hour. This swaps it for a new one when needed.
   // The lock stops two requests, or two tabs, from swapping it at the same time.
@@ -155,6 +173,21 @@ const Auth = (() => {
         }
         userId = null;
       });
+    },
+
+    teacherName: () => readSession()?.teacherName || "",
+    googleName: () => readSession()?.googleName || "",
+
+    // Asks Supabase for her name, in case she chose it on another phone.
+    async fetchNames() {
+      await keepNames(await this.request("/auth/v1/user"));
+    },
+
+    async saveTeacherName(name) {
+      await keepNames(await this.request("/auth/v1/user", {
+        method: "PUT",
+        body: JSON.stringify({ data: { teacher_name: name } }),
+      }));
     },
 
     // Sends a request to the database as the logged-in teacher.

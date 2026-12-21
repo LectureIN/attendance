@@ -23,6 +23,17 @@
     <p id="login-message" role="alert"></p>
   </main>
 
+  <!-- Only the first time a teacher signs in -->
+  <main id="name-page" hidden>
+    <h1>What's your name?</h1>
+    <form id="name-form" class="edit-form">
+      <label for="first-name">Your name</label>
+      <input id="first-name" type="text" maxlength="60" autocomplete="name" autocapitalize="words" required>
+      <p id="first-name-message" class="form-message" role="status"></p>
+      <button id="continue" class="solid" type="submit">Continue</button>
+    </form>
+  </main>
+
   <p id="opening" role="status" hidden>Opening attendance…</p>
 
   <div id="app" hidden>
@@ -34,6 +45,14 @@
         </div>
       </header>
       <main>
+        <form id="teacher-form" class="edit-form" hidden>
+          <label for="teacher-name">Your name</label>
+          <div class="field-row">
+            <input id="teacher-name" type="text" maxlength="60" autocomplete="name" autocapitalize="words" required>
+            <button id="save-teacher" class="solid" type="submit">Save</button>
+          </div>
+          <p id="teacher-message" class="form-message" role="status"></p>
+        </form>
         <h2 id="classes-title">Your classes</h2>
         <p id="classes-message" role="status"></p>
         <button id="retry-classes" type="button" hidden>Try again</button>
@@ -42,8 +61,8 @@
 
       <footer id="home-actions">
         <button id="add-class" type="button" disabled>Add class</button>
-        <button id="edit-classes" type="button" disabled>Edit</button>
-        <button id="cancel-edit" type="button" hidden>Cancel</button>
+        <button id="edit-classes" type="button">Edit</button>
+        <button id="done-editing" type="button" hidden>Done</button>
       </footer>
     </div>
 

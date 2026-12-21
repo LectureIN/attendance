@@ -52,6 +52,9 @@ button:focus-visible { outline: 3px solid #6f9bea; outline-offset: 2px; }
   font-size: 17px;
 }
 #login #login-message { color: var(--absent); font-weight: 600; }
+#name-page { padding: 18vh 24px 24px; }
+#name-page h1 { margin-bottom: 24px; font-size: 28px; }
+#continue { width: 100%; min-height: 54px; font-size: 17px; }
 #opening { padding: 40vh 24px 0; color: var(--muted); text-align: center; }
 
 /* Top bar */
