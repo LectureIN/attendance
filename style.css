@@ -5,6 +5,8 @@
   --paper: #ffffff;
   --present: #17734a;
   --absent: #b3261e;
+  --brand: linear-gradient(to right, #0f766e, #6d28d9); /* dark enough for white text all the way across */
+  --brand-ink: #4c1d95;
 }
 
 * { box-sizing: border-box; }
@@ -36,9 +38,29 @@ button {
 button:focus-visible { outline: 3px solid #6f9bea; outline-offset: 2px; }
 
 /* Login */
-#login { padding: 24vh 24px 24px; text-align: center; }
-#login h1 { margin-bottom: 8px; font-size: 32px; }
-#login p { color: var(--muted); }
+/* Covers the whole window, also on a computer, where the app itself is narrower */
+#login {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  padding: 24vh 24px 24px;
+  background: var(--brand);
+  color: #fff;
+  text-align: center;
+}
+#login .logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 20px;
+  font-size: 40px;
+  line-height: 1;
+}
+.logo svg { flex: none; }
+.logo span { display: block; white-space: nowrap; }
+.logo i { font-weight: 200; font-style: italic; }
+.logo b { margin-left: 3px; font-weight: 800; }
 #google {
   display: flex;
   align-items: center;
@@ -48,10 +70,19 @@ button:focus-visible { outline: 3px solid #6f9bea; outline-offset: 2px; }
   max-width: 340px;
   min-height: 54px;
   margin: 28px auto 16px;
-  border-color: #8792ab;
+  border-color: #fff;
   font-size: 17px;
 }
-#login #login-message { color: var(--absent); font-weight: 600; }
+#google:focus-visible { outline-color: #fff; }
+#login-message:not(:empty) {
+  max-width: 340px;
+  margin: 0 auto;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--absent);
+  font-weight: 600;
+}
 #name-page { padding: 18vh 24px 24px; }
 #name-page h1 { margin-bottom: 24px; font-size: 28px; }
 #continue { width: 100%; min-height: 54px; font-size: 17px; }
