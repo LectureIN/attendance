@@ -94,7 +94,7 @@ header {
   top: 0;
   z-index: 1;
   padding-top: env(safe-area-inset-top);
-  background: var(--ink);
+  background: var(--brand);
   color: #fff;
 }
 .top-bar, #past-bar {
@@ -107,7 +107,9 @@ header {
 h1 { font-size: 22px; line-height: 1.2; }
 h1 span { display: block; }
 #date { font-size: 15px; font-weight: 400; }
-header button { flex: none; background: transparent; border-color: #8792ab; color: #fff; }
+header button { flex: none; background: transparent; border-color: rgb(255 255 255 / .7); color: #fff; }
+header button:focus-visible, footer button:focus-visible { outline-color: #fff; }
+#past-bar button:focus-visible { outline-color: var(--ink); }
 .class-bar {
   display: flex;
   align-items: center;
@@ -195,7 +197,7 @@ main { padding: 16px; }
 #home { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 #home main { flex: 1; }
 #home-actions button { flex: 1; min-height: 52px; font-size: 17px; }
-.solid, #add-class { background: var(--ink); border-color: var(--ink); color: #fff; }
+.solid { background: var(--ink); border-color: var(--ink); color: #fff; }
 
 /* Forms: new class, edit class */
 .edit-form label { display: block; margin-bottom: 6px; font-weight: 600; }
@@ -312,8 +314,18 @@ footer {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line);
-  background: var(--paper);
+  background: var(--brand);
+  color: #fff;
+}
+/* On the gradient: the main button is solid white, others are outlined. A button
+   that can't be tapped yet is faint, with no outline. */
+footer button { background: transparent; border-color: rgb(255 255 255 / .7); color: #fff; }
+#add-class, #save-day, #retry-save { background: #fff; border-color: #fff; color: var(--brand-ink); }
+#add-class:disabled, #save-day:disabled {
+  opacity: 1;
+  background: rgb(255 255 255 / .15);
+  border-color: transparent;
+  color: rgb(255 255 255 / .75);
 }
 #counts { font-size: 14px; }
 
@@ -336,8 +348,8 @@ footer {
 }
 #toast::before { content: "\2713  "; }
 #toast.shown { opacity: 1; transform: translate(-50%, 0); }
-#save-day, #retry-save { flex: none; min-width: 150px; background: var(--ink); border-color: var(--ink); color: #fff; }
-#save-day.done { opacity: 1; background: var(--paper); border-color: var(--present); color: var(--present); }
+#save-day, #retry-save { flex: none; min-width: 150px; }
+#save-day.done { background: transparent; border-color: #fff; color: #fff; }
 #save-day.done::before { content: "\2713  "; }
 button:disabled { opacity: .45; cursor: default; }
 
