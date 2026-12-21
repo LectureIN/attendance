@@ -281,13 +281,14 @@ async function markAll(status) {
 
 // Shows the app's own "Are you sure?" pop-up. Resolves true for Yes; false for
 // Cancel, the Escape key or the phone's back gesture. yesStyle colours the Yes
-// button: "present" (green), "absent" (red) or "" (dark blue).
-function askSure(text, yesStyle = "") {
+// button: "present" (green), "absent" (red) or "" (the colour of the bars).
+function askSure(text, yesStyle = "", title = "Are you sure?") {
   const dialog = $("sure");
   // Only one question at a time: if one is already open, it counts as Cancel.
   const previous = sureAnswer;
   sureAnswer = null;
   if (previous) previous(false);
+  $("sure-title").textContent = title;
   $("sure-text").textContent = text;
   $("sure-yes").className = yesStyle;
   dialog.showModal();
@@ -1080,10 +1081,10 @@ window.addEventListener("pageshow", () => {
 });
 
 $("log-out").addEventListener("click", async () => {
+  // Log out is only on the home page, so there are never unsaved marks here:
+  // leaving a class already asks about those.
+  if (!(await askSure("You'll need to sign in with Google to get back in.", "", "Are you sure you want to log out?"))) return;
   await saving;
-  if (dirty && !(await askSure(`Your changes to ${longDate(openDate)} are not saved. Log out without saving them?`, "absent"))) {
-    return;
-  }
   await Auth.logOut();
   clearApp();
   history.replaceState(null, "", homeUrl());
