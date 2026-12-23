@@ -41,7 +41,10 @@ button:focus-visible { outline: 3px solid #6f9bea; outline-offset: 2px; }
 /* Covers the whole window, also on a computer, where the app itself is narrower */
 #login {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   overflow: auto;
   padding: 24vh 24px 24px;
   background: var(--brand);
@@ -90,6 +93,7 @@ button:focus-visible { outline: 3px solid #6f9bea; outline-offset: 2px; }
 
 /* Top bar */
 header {
+  position: -webkit-sticky; /* iOS 12 */
   position: sticky;
   top: 0;
   z-index: 1;
@@ -310,6 +314,7 @@ main { padding: 16px; }
 
 /* Bottom bar */
 footer {
+  position: -webkit-sticky; /* iOS 12 */
   position: sticky;
   bottom: 0;
   display: flex;
@@ -358,8 +363,8 @@ button:disabled { opacity: .45; cursor: default; }
 
 /* Calendar */
 dialog {
-  width: min(100vw - 24px, 400px);
-  max-width: none;
+  width: calc(100vw - 24px);
+  max-width: 400px;
   padding: 12px;
   border: 0;
   border-radius: 12px;
@@ -396,3 +401,37 @@ dialog::backdrop { background: rgb(20 27 45 / .55); }
 #sure-yes { background: var(--bar); border-color: var(--bar); color: #fff; }
 #sure-yes.present { background: var(--present); border-color: var(--present); }
 #sure-yes.absent { background: var(--absent); border-color: var(--absent); }
+
+/* ---------- Older phones (see compat.js) ---------- */
+
+dialog:not([open]) { display: none; }
+.old-dialog[open] {
+  display: block;
+  position: fixed;
+  top: 50%;
+  right: 0;
+  left: 0;
+  z-index: 11;
+  max-height: 100%;
+  margin: 0 auto;
+  overflow: auto;
+  background: var(--paper);
+  transform: translateY(-50%);
+}
+.old-backdrop {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  background: rgb(20 27 45 / .55);
+}
+
+/* Spacing for phones that ignore "gap" */
+.no-gap .logo > * + *, .no-gap #google > * + *, .no-gap .top-bar > * + *, .no-gap #past-bar > * + *,
+.no-gap .class-bar > * + *, .no-gap #classes button > * + *, .no-gap footer button + button { margin-left: 12px; }
+.no-gap .class-bar #open-summary { margin-left: auto; }
+.no-gap #google svg { margin-right: 12px; }
+.no-gap .mark-all > * + *, .no-gap .big-numbers > * + *, .no-gap .sure-buttons > * + * { margin-left: 10px; }
+.no-gap .field-row > * + *, .no-gap #students li > * + *, .no-gap .edit-list li > * + *, .no-gap .summary-list li > * + * { margin-left: 8px; }

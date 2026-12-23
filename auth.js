@@ -19,11 +19,12 @@ const Auth = (() => {
   let onEnded = () => {};
   let userId = null; // the teacher this page is open for
 
+  // The login kept on this phone, or {} if there is none.
   function readSession() {
     try {
-      return JSON.parse(localStorage.getItem(SESSION_KEY));
+      return JSON.parse(localStorage.getItem(SESSION_KEY)) || {};
     } catch {
-      return null;
+      return {};
     }
   }
 
@@ -48,7 +49,7 @@ const Auth = (() => {
 
   // Forgets the login and tells the app to show the login screen.
   function endSession() {
-    if (readSession()?.userId === userId) localStorage.removeItem(SESSION_KEY);
+    if (readSession().userId === userId) localStorage.removeItem(SESSION_KEY);
     userId = null;
     onEnded();
     return new Error("Login has ended");
@@ -71,7 +72,7 @@ const Auth = (() => {
   function keepNames(user) {
     return navigator.locks.request(SESSION_KEY, () => {
       const session = readSession();
-      if (session?.userId !== user.id) return;
+      if (session.userId !== user.id) return;
       localStorage.setItem(SESSION_KEY, JSON.stringify({ ...session, ...namesOf(user) }));
     });
   }
@@ -81,7 +82,7 @@ const Auth = (() => {
   function accessToken() {
     return navigator.locks.request(SESSION_KEY, async () => {
       const session = readSession();
-      if (!session || session.userId !== userId) throw endSession();
+      if (!session.userId || session.userId !== userId) throw endSession();
       if (Date.now() < session.expiresAt - 60000) return session.accessToken;
       const response = await requestSession("refresh_token", { refresh_token: session.refreshToken });
       if ([400, 401, 403].includes(response.status)) throw endSession();
@@ -99,7 +100,7 @@ const Auth = (() => {
     if (afterHash.has("error")) returned = afterHash;
   }
 
-  userId = readSession()?.userId || null;
+  userId = readSession().userId || null;
 
   return {
     userId: () => userId,
@@ -163,7 +164,7 @@ const Auth = (() => {
     async logOut() {
       await navigator.locks.request(SESSION_KEY, () => {
         const session = readSession();
-        if (session?.userId === userId) {
+        if (session.userId === userId) {
           localStorage.removeItem(SESSION_KEY);
           send("/auth/v1/logout?scope=local", {
             method: "POST",
@@ -175,8 +176,8 @@ const Auth = (() => {
       });
     },
 
-    teacherName: () => readSession()?.teacherName || "",
-    googleName: () => readSession()?.googleName || "",
+    teacherName: () => readSession().teacherName || "",
+    googleName: () => readSession().googleName || "",
 
     // Asks Supabase for her name, in case she chose it on another phone.
     async fetchNames() {

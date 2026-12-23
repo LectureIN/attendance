@@ -231,13 +231,20 @@ function hideSaved() {
 
 // Keeps the day's marks. Once the teacher has tapped Save (rec.wantSaved), every
 // save also marks the day as saved, so a failed Save is retried as a Save.
+//
+// Each save sends the whole list as it is when the save starts. So while one is
+// being sent, at most one more needs to wait, and it carries every tap made in
+// the meantime. Fast taps never pile up, even on slow internet.
 function saveOpenDay() {
   const classId = openClass.id;
   const date = openDate;
   const rec = record;
-  const students = rec.students.map((s) => ({ id: s.id, status: s.status }));
-  const markSaved = Boolean(rec.wantSaved);
+  if (rec.saveWaiting) return; // it will include this tap
+  rec.saveWaiting = true;
   saving = saving.then(async () => {
+    rec.saveWaiting = false;
+    const students = rec.students.map((s) => ({ id: s.id, status: s.status }));
+    const markSaved = Boolean(rec.wantSaved);
     let saved = null;
     try {
       saved = await Store.save(classId, date, [...students, ...rec.hidden], markSaved);
@@ -249,8 +256,8 @@ function saveOpenDay() {
     if (saved) {
       rec.savedAt = saved.savedAt;
       rec.saved = saved.saved;
-      dirty = rec.students.some((s, i) => s.status !== students[i].status); // tapped again while saving
-      showSaved(rec.saved ? "Saved" : "Draft saved");
+      dirty = rec.saveWaiting; // tapped again while saving
+      if (!dirty) showSaved(rec.saved ? "Saved" : "Draft saved");
     } else {
       hideSaved(); // never leave an earlier "Saved" showing next to a failure
     }
