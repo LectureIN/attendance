@@ -1,6 +1,6 @@
 // The only file that knows where data is kept: three Supabase tables
-// (see supabase-setup.sql, supabase-classes.sql, supabase-saved-flag.sql and
-// supabase-removed-flag.sql).
+// (see supabase-setup.sql, supabase-classes.sql, supabase-saved-flag.sql,
+// supabase-removed-flag.sql and supabase-student-ids.sql).
 //   classes          one row per class
 //   students         one row per student per class
 //   attendance_days  one row per class per day
@@ -8,9 +8,11 @@
 // ever returns that teacher's rows.
 //
 // Dates are "YYYY-MM-DD". A record is
-//   { savedAt: ISO time, saved: true/false, students: [{ roll, name, status }] },
+//   { savedAt: ISO time, saved: true/false, students: [{ id, status }] },
 // where status is "present", "absent" or null (not marked), and saved is false
 // for a draft (marks kept as the teacher taps) and true once she taps Save.
+// "id" is the student's hidden ID, made by the database. It never changes, so
+// marks stay with the student whatever happens to her name or roll number.
 // Classes and students are never erased, only marked as removed.
 // Every function is async and throws if it fails, so the app can tell
 // "nothing there" apart from "could not reach the data".
@@ -29,6 +31,12 @@ const Store = (() => {
     });
     if (rows.length !== 1) throw new Error(`Nothing to change in ${table}`);
   }
+
+  // Changes a class's student list. The database does the renumbering, and
+  // returns the whole list as it is now (see supabase-student-ids.sql).
+  const studentColumns = "select=id,roll,name,removed";
+  const changeStudents = (action, details) =>
+    request(`rpc/${action}`, studentColumns, { method: "POST", body: JSON.stringify(details) });
 
   return {
     // The teacher's classes, in home-page order: [{ id, name }]. Removed ones are left out.
@@ -58,26 +66,19 @@ const Store = (() => {
       await changeOne("classes", `id=eq.${encodeURIComponent(classId)}`, { removed: true, name: name.slice(0, 100 - note.length) + note });
     },
 
-    // Fails if the roll number was ever used in this class (see isTaken).
-    async addStudent(classId, roll, name) {
-      await request("students", "select=roll", {
-        method: "POST",
-        headers: { Prefer: "return=representation" },
-        body: JSON.stringify({ class_id: classId, roll, name }),
-      });
-    },
+    // These four return the class's whole new list, like students() below.
+    // A new student, or one brought back, goes to the end of the list.
+    addStudent: (classId, name) => changeStudents("add_student", { in_class: classId, in_name: name }),
+    editStudent: (id, name, roll) => changeStudents("edit_student", { in_student: id, in_name: name, in_roll: roll }),
+    removeStudent: (id) => changeStudents("remove_student", { in_student: id }),
+    restoreStudent: (id) => changeStudents("restore_student", { in_student: id }),
 
-    // Hides a student (removed true) or brings her back (false). Her marks stay either way.
-    async setStudentRemoved(classId, roll, removed) {
-      await changeOne("students", `${classIs(classId)}&roll=eq.${roll}`, { removed });
-    },
-
-    // Whether a save failed because that name or roll number is already used.
+    // Whether a save failed because that name is already used.
     isTaken: (error) => error.message.includes("23505"), // the database's code for "already exists"
 
-    // Everyone ever in one class, by roll number: [{ roll, name, removed }].
+    // Everyone ever in one class: [{ id, roll, name, removed }]. Removed students have no roll number.
     async students(classId) {
-      return request("students", `select=roll,name,removed&${classIs(classId)}&order=roll`);
+      return request("students", `${studentColumns}&${classIs(classId)}`);
     },
 
     // The record for one class on one day (draft or saved), or null if there's nothing yet.

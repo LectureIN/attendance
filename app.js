@@ -36,23 +36,21 @@ const savedTime = (iso) =>
 
 // ---------- Opening a day ----------
 
-// Past days keep the names they were saved with. Today follows the class's student list.
-// Removed students' marks go in "hidden": not shown, but kept each time the day is saved.
+// Marks are kept by the student's hidden ID. Names and roll numbers always come
+// from the class's list as it is now, on past days too.
+// Today lists everyone in the class. A past day lists whoever was in it that day.
+// Marks of students not in the class now go in "hidden": not shown, but kept
+// each time the day is saved.
 function buildRecord(date, saved) {
-  const removedRolls = new Set(openClass.removed.map((s) => s.roll));
   const dayList = saved ? saved.students : [];
-  const hidden = dayList.filter((s) => removedRolls.has(s.roll) && s.status);
-  if (saved && date !== today) {
-    return { ...saved, students: dayList.filter((s) => !removedRolls.has(s.roll)), hidden };
-  }
-  const marks = new Map(dayList.map((s) => [s.roll, s.status]));
+  const marks = new Map(dayList.map((s) => [s.id, s.status]));
+  const current = new Set(openClass.students.map((s) => s.id));
+  const listed = saved && date !== today ? openClass.students.filter((s) => marks.has(s.id)) : openClass.students;
   return {
     savedAt: saved ? saved.savedAt : null,
     saved: saved ? saved.saved : false,
-    hidden,
-    students: [...openClass.students]
-      .sort((a, b) => a.roll - b.roll)
-      .map((s) => ({ roll: s.roll, name: s.name, status: marks.get(s.roll) || null })),
+    hidden: dayList.filter((s) => !current.has(s.id) && s.status),
+    students: listed.map((s) => ({ id: s.id, roll: s.roll, name: s.name, status: marks.get(s.id) || null })),
   };
 }
 
@@ -149,7 +147,7 @@ function studentRow(student) {
   for (const [status, label] of [["present", "Present"], ["absent", "Absent"]]) {
     const button = el("button", status, label);
     button.type = "button";
-    button.dataset.roll = student.roll;
+    button.dataset.id = student.id;
     button.dataset.status = status;
     button.setAttribute("aria-label", `${label}: ${student.roll} ${student.name}`);
     row.append(button);
@@ -183,9 +181,9 @@ function refresh() {
   $("counts").textContent = "";
   if (!record) return;
 
-  const statusByRoll = new Map(record.students.map((s) => [String(s.roll), s.status]));
+  const statusById = new Map(record.students.map((s) => [s.id, s.status]));
   for (const button of $("students").querySelectorAll("button")) {
-    button.setAttribute("aria-pressed", statusByRoll.get(button.dataset.roll) === button.dataset.status);
+    button.setAttribute("aria-pressed", statusById.get(button.dataset.id) === button.dataset.status);
   }
   const present = withStatus("present").length;
   const absent = withStatus("absent").length;
@@ -237,12 +235,12 @@ function saveOpenDay() {
   const classId = openClass.id;
   const date = openDate;
   const rec = record;
-  const students = rec.students.map((s) => ({ ...s }));
+  const students = rec.students.map((s) => ({ id: s.id, status: s.status }));
   const markSaved = Boolean(rec.wantSaved);
   saving = saving.then(async () => {
     let saved = null;
     try {
-      saved = await Store.save(classId, date, [...students, ...rec.hidden].sort((a, b) => a.roll - b.roll), markSaved);
+      saved = await Store.save(classId, date, [...students, ...rec.hidden], markSaved);
     } catch (error) {
       console.error(error);
     }
@@ -263,7 +261,7 @@ function saveOpenDay() {
 $("students").addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (!button || dayChanged() || !record) return;
-  const student = record.students.find((s) => String(s.roll) === button.dataset.roll);
+  const student = record.students.find((s) => s.id === button.dataset.id);
   if (student.status === button.dataset.status) return;
   student.status = button.dataset.status;
   changed();
@@ -425,6 +423,7 @@ const homeUrl = () => location.pathname + location.search;
 
 function showPage(page) {
   $("calendar").close();
+  $("change-student").close();
   $("home").hidden = page !== "home";
   $("class-page").hidden = page !== "class";
   $("summary-page").hidden = page !== "summary";
@@ -482,7 +481,11 @@ async function showHome(message = "") {
   drawClasses(message, Boolean(message));
 }
 
-const splitStudents = (students) => ({ students: students.filter((s) => !s.removed), removed: students.filter((s) => s.removed) });
+// Students by roll number, removed ones by name.
+const splitStudents = (students) => ({
+  students: students.filter((s) => !s.removed).sort((a, b) => a.roll - b.roll),
+  removed: students.filter((s) => s.removed).sort((a, b) => a.name.localeCompare(b.name)),
+});
 
 async function showClass(id) {
   const change = ++pageChange;
@@ -646,33 +649,46 @@ async function showEdit(id) {
   formMessage("rename-message", "");
   $("student-form").reset();
   formMessage("student-message", "");
-  formMessage("remove-message", "");
+  formMessage("list-message", "");
   formMessage("delete-message", "");
   drawEditStudents();
-  suggestRoll();
   $("edit-body").hidden = false;
 }
 
-function editRow(student) {
+// A row on the edit page. Each button is [action, label].
+function editRow(student, buttons) {
   const row = el("li");
-  row.append(el("span", "roll", student.roll), el("span", "name", student.name));
-  const button = el("button", "", "Remove");
-  button.type = "button";
-  button.dataset.roll = student.roll;
-  button.setAttribute("aria-label", `Remove ${student.roll} ${student.name}`);
-  row.append(button);
+  if (!student.removed) row.append(el("span", "roll", student.roll));
+  row.append(el("span", "name", student.name));
+  for (const [action, label] of buttons) {
+    const button = el("button", action, label);
+    button.type = "button";
+    button.dataset.id = student.id;
+    button.dataset.action = action;
+    button.setAttribute("aria-label", `${label}: ${student.name}`);
+    row.append(button);
+  }
   return row;
 }
 
 function drawEditStudents() {
-  editing.students.sort((a, b) => a.roll - b.roll);
   $("edit-count").textContent = `Students (${editing.students.length})`;
-  $("edit-students").replaceChildren(...editing.students.map(editRow));
+  $("edit-students").replaceChildren(...editing.students.map((s) => editRow(s, [["edit", "Edit"], ["remove", "Remove"]])));
+  $("removed-section").hidden = !editing.removed.length;
+  $("removed-students").replaceChildren(...editing.removed.map((s) => editRow(s, [["restore", "Bring back"]])));
 }
 
-// Fills in the next roll number after the highest one ever used in the class.
-function suggestRoll() {
-  $("new-roll").value = Math.max(0, ...[...editing.students, ...editing.removed].map((s) => s.roll)) + 1;
+// Every change to the student list goes through here. "change" asks the database,
+// which renumbers everyone and sends back the whole new list.
+// One at a time, so the list on screen is always the newest one.
+let listChange = Promise.resolve();
+async function changeStudentList(cls, change) {
+  listChange = listChange.catch(() => {}).then(change);
+  Object.assign(cls, splitStudents(await listChange));
+  if (editing !== cls) return;
+  drawEditStudents();
+  formMessage("student-message", "");
+  formMessage("list-message", "");
 }
 
 const OFFLINE = "Check your internet connection, then try again.";
@@ -704,68 +720,106 @@ $("rename-form").addEventListener("submit", async (event) => {
 $("student-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const cls = editing;
-  const rollText = $("new-roll").value.trim();
-  const roll = Number(rollText);
   const name = tidy($("new-student").value);
-  const message = (text, isError) => {
-    if (editing === cls) formMessage("student-message", text, isError);
-  };
-  if (!/^\d+$/.test(rollText) || roll < 1) return message("The roll number must be a whole number, 1 or more.", true);
-  if (!name) return message("Type the student's name.", true);
-  const same = cls.students.find((s) => s.roll === roll);
-  if (same) return message(`Roll number ${roll} is already ${same.name}.`, true);
-  const before = cls.removed.find((s) => s.roll === roll);
-  // A removed student's past marks are kept under her roll number, so nobody else can have it.
-  if (before) {
-    const yes = await askSure(`Roll number ${roll} belongs to ${before.name}, who was removed. Bring ${before.name} back, with the old marks? To add someone else, tap Cancel and use a different roll number.`);
-    if (!yes || editing !== cls) return;
-  }
+  if (!name) return formMessage("student-message", "Type the student's name.", true);
+  const known = new Set([...cls.students, ...cls.removed].map((s) => s.id));
   $("add-student").disabled = true;
-  message("Adding…");
+  formMessage("student-message", "Adding…");
   try {
-    if (before) {
-      await Store.setStudentRemoved(cls.id, roll, false);
-      cls.removed = cls.removed.filter((s) => s !== before);
-      cls.students.push({ ...before, removed: false });
-    } else {
-      await Store.addStudent(cls.id, roll, name);
-      cls.students.push({ roll, name, removed: false });
-    }
+    await changeStudentList(cls, () => Store.addStudent(cls.id, name));
     if (editing !== cls) return;
-    drawEditStudents();
-    suggestRoll();
+    const added = cls.students.find((s) => !known.has(s.id));
     $("new-student").value = "";
     $("new-student").focus(); // ready for the next one
-    formMessage("remove-message", "");
-    message(before ? `${before.name} is back.` : `Added ${roll}. ${name}.`);
+    formMessage("student-message", `Added ${added.roll}. ${added.name}.`);
   } catch (error) {
     console.error(error);
-    message(Store.isTaken(error) ? `Roll number ${roll} is already used in this class. Go back and open the class again to see it.` : `Could not add the student. ${OFFLINE}`, true);
+    if (editing === cls) formMessage("student-message", `Could not add the student. ${OFFLINE}`, true);
   } finally {
     $("add-student").disabled = false;
   }
 });
 
-$("edit-students").addEventListener("click", async (event) => {
+$("edit-students").addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (!button) return;
+  const student = editing.students.find((s) => s.id === button.dataset.id);
+  if (button.dataset.action === "edit") openStudent(student);
+  else removeStudent(student, button);
+});
+
+async function removeStudent(student, button) {
   const cls = editing;
-  const student = cls.students.find((s) => String(s.roll) === button.dataset.roll);
-  const yes = await askSure(`Remove ${student.name} from ${cls.name}? The past marks are kept for the Excel file. To undo this, add roll number ${student.roll} again.`, "absent");
+  const yes = await askSure(`Remove ${student.name} from ${cls.name}? Everyone below moves up one number. The past marks are kept, and you can bring ${student.name} back later.`, "absent");
   if (!yes || editing !== cls || !cls.students.includes(student)) return;
   button.disabled = true;
   try {
-    await Store.setStudentRemoved(cls.id, student.roll, true);
-    cls.students = cls.students.filter((s) => s !== student);
-    cls.removed.push({ ...student, removed: true });
-    if (editing !== cls) return;
-    drawEditStudents();
-    formMessage("student-message", "");
-    formMessage("remove-message", `${student.name} was removed.`);
+    await changeStudentList(cls, () => Store.removeStudent(student.id));
+    if (editing === cls) formMessage("list-message", `${student.name} was removed.`);
   } catch (error) {
     console.error(error);
     button.disabled = false;
-    if (editing === cls) formMessage("remove-message", `Could not remove ${student.name}. ${OFFLINE}`, true);
+    if (editing === cls) formMessage("list-message", `Could not remove ${student.name}. ${OFFLINE}`, true);
+  }
+}
+
+$("removed-students").addEventListener("click", async (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const cls = editing;
+  const student = cls.removed.find((s) => s.id === button.dataset.id);
+  button.disabled = true;
+  try {
+    await changeStudentList(cls, () => Store.restoreStudent(student.id));
+    if (editing !== cls) return;
+    const back = cls.students.find((s) => s.id === student.id);
+    formMessage("list-message", `${back.name} is back, as number ${back.roll}.`);
+  } catch (error) {
+    console.error(error);
+    button.disabled = false;
+    if (editing === cls) formMessage("list-message", `Could not bring ${student.name} back. ${OFFLINE}`, true);
+  }
+  $("edit-count").scrollIntoView({ block: "center" }); // where the message shows
+});
+
+// The pop-up for changing one student's name or roll number.
+let changing = null; // the student in the pop-up
+
+function openStudent(student) {
+  changing = student;
+  $("student-name").value = student.name;
+  $("student-roll").value = student.roll;
+  $("student-roll-label").textContent = `Roll number (1 to ${editing.students.length})`;
+  formMessage("change-message", "");
+  $("change-student").showModal();
+}
+
+$("change-cancel").addEventListener("click", () => $("change-student").close());
+
+$("change-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const cls = editing;
+  const student = changing;
+  const name = tidy($("student-name").value);
+  const rollText = $("student-roll").value.trim();
+  const roll = Number(rollText);
+  const problem = (text) => formMessage("change-message", text, true);
+  if (!name) return problem("Type the student's name.");
+  if (!/^\d+$/.test(rollText) || roll < 1 || roll > cls.students.length) {
+    return problem(`The roll number must be from 1 to ${cls.students.length}.`);
+  }
+  $("change-save").disabled = $("change-cancel").disabled = true;
+  formMessage("change-message", "Saving…");
+  try {
+    await changeStudentList(cls, () => Store.editStudent(student.id, name, roll));
+    if (editing !== cls || changing !== student) return;
+    $("change-student").close();
+    formMessage("list-message", `Saved ${roll}. ${name}.`);
+  } catch (error) {
+    console.error(error);
+    problem(`Could not save the changes. ${OFFLINE}`);
+  } finally {
+    $("change-save").disabled = $("change-cancel").disabled = false;
   }
 });
 
@@ -802,7 +856,7 @@ const percentText = (numerator, denominator) => `${(Math.round((numerator * 1000
 // but not marked counts as absent.
 function attendanceSummary(students, days) {
   return students.map((student) => {
-    const entries = days.map((d) => d.students.find((s) => s.roll === student.roll)).filter(Boolean);
+    const entries = days.map((d) => d.students.find((s) => s.id === student.id)).filter(Boolean);
     return { ...student, counted: entries.length, present: entries.filter((s) => s.status === "present").length };
   });
 }
@@ -896,7 +950,8 @@ function downloadMessage(text, isError = false) {
 // Rows 1–3 say which class and dates, row 4 is blank, row 5 is the header,
 // then one row per student: "P" for present, "A" for absent or not marked, and
 // blank for days she wasn't in the class list (before joining or after leaving).
-// Removed students stay in the file if they have any marks.
+// Removed students with any marks are at the bottom, with "(Removed)" after the
+// name and no roll number.
 function buildWorkbook(cls, days, todayKey) {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Attendance");
@@ -905,16 +960,15 @@ function buildWorkbook(cls, days, todayKey) {
   sheet.addRow([`Downloaded on ${ddmmyyyy(todayKey)}`]);
   sheet.addRow([]);
   sheet.addRow(["Roll No", "Name", ...days.map((d) => ddmmyyyy(d.day))]);
-  const entry = (day, student) => day.students.find((s) => s.roll === student.roll);
+  const entry = (day, student) => day.students.find((s) => s.id === student.id);
   const removed = cls.removed.filter((student) => days.some((d) => entry(d, student)));
-  const students = [...cls.students, ...removed].sort((a, b) => a.roll - b.roll);
-  for (const student of students) {
+  for (const student of [...cls.students, ...removed]) {
     const marks = days.map((d) => {
       const saved = entry(d, student);
       if (!saved) return null;
       return saved.status === "present" ? "P" : "A";
     });
-    sheet.addRow([student.roll, student.name, ...marks]);
+    sheet.addRow(student.removed ? [null, `${student.name} (Removed)`, ...marks] : [student.roll, student.name, ...marks]);
   }
   sheet.getColumn(1).width = 9;
   sheet.getColumn(2).width = 24;
@@ -978,6 +1032,7 @@ function showLogin(message = "") {
   $("calendar").close();
   $("sure").close();
   $("new-class").close();
+  $("change-student").close();
   $("app").hidden = true;
   $("opening").hidden = true;
   $("name-page").hidden = true;
@@ -991,10 +1046,10 @@ function clearApp() {
   openClass = editing = classList = openDate = shownMonth = record = null;
   dirty = saveFailed = loading = false;
   for (const id of ["hello", "classes", "classes-message", "class-name", "day", "date", "saved", "counts", "students", "month", "days",
-                    "summary-class", "summary-status", "class-average", "classes-taken", "summary-note", "below-75", "above-75", "no-days", "edit-status", "edit-count", "edit-students", "rename-message", "student-message", "remove-message", "delete-message", "first-name-message", "teacher-message"]) {
+                    "summary-class", "summary-status", "class-average", "classes-taken", "summary-note", "below-75", "above-75", "no-days", "edit-status", "edit-count", "edit-students", "rename-message", "student-message", "list-message", "removed-students", "delete-message", "first-name-message", "teacher-message"]) {
     $(id).replaceChildren();
   }
-  $("edit-name").value = $("new-roll").value = $("new-student").value = $("first-name").value = $("teacher-name").value = "";
+  $("edit-name").value = $("new-student").value = $("student-name").value = $("student-roll").value = $("first-name").value = $("teacher-name").value = "";
   $("edit-body").hidden = true;
 }
 

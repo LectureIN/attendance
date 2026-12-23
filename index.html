@@ -105,23 +105,21 @@
 
           <form id="student-form" class="edit-form">
             <h2>Add student</h2>
-            <div class="field-row">
-              <div class="roll-field">
-                <label for="new-roll">Roll no.</label>
-                <input id="new-roll" type="text" inputmode="numeric" maxlength="9" autocomplete="off" required>
-              </div>
-              <div class="name-field">
-                <label for="new-student">Name</label>
-                <input id="new-student" type="text" maxlength="100" autocomplete="off" autocapitalize="words" required>
-              </div>
-            </div>
+            <label for="new-student">Name</label>
+            <input id="new-student" type="text" maxlength="100" autocomplete="off" autocapitalize="words" required>
             <button id="add-student" class="solid" type="submit">Add student</button>
             <p id="student-message" class="form-message" role="status"></p>
           </form>
 
           <h2 id="edit-count"></h2>
-          <p id="remove-message" class="form-message" role="status"></p>
-          <ol id="edit-students" aria-labelledby="edit-count"></ol>
+          <p id="list-message" class="form-message" role="status"></p>
+          <ol id="edit-students" class="edit-list" aria-labelledby="edit-count"></ol>
+
+          <div id="removed-section" hidden>
+            <h2 id="removed-title">Removed students</h2>
+            <p>Their past marks are kept. Bring one back and they join the end of the list.</p>
+            <ul id="removed-students" class="edit-list" aria-labelledby="removed-title"></ul>
+          </div>
 
           <button id="delete-class" type="button">Delete class</button>
           <p id="delete-message" class="form-message" role="status"></p>
@@ -229,6 +227,22 @@
       <div class="sure-buttons">
         <button id="new-class-cancel" type="button">Cancel</button>
         <button id="new-class-add" class="solid" type="submit">Add</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="change-student" aria-labelledby="change-title">
+    <form id="change-form" class="edit-form" novalidate>
+      <h2 id="change-title">Edit student</h2>
+      <label for="student-name">Name</label>
+      <input id="student-name" type="text" maxlength="100" autocomplete="off" autocapitalize="words">
+      <label id="student-roll-label" for="student-roll"></label>
+      <input id="student-roll" type="text" inputmode="numeric" maxlength="5" autocomplete="off">
+      <p class="hint">If you change the number, the others move to make room.</p>
+      <p id="change-message" class="form-message" role="status"></p>
+      <div class="sure-buttons">
+        <button id="change-cancel" type="button">Cancel</button>
+        <button id="change-save" class="solid" type="submit">Save</button>
       </div>
     </form>
   </dialog>

@@ -220,11 +220,9 @@ main { padding: 16px; }
 #edit-body h2 { font-size: 18px; }
 #student-form { margin-top: 8px; padding-top: 20px; border-top: 1px solid var(--line); }
 #student-form h2 { margin-bottom: 10px; }
-.roll-field { flex: none; width: 92px; }
-.name-field { flex: 1; min-width: 0; }
 #add-student { width: 100%; min-height: 48px; margin-top: 12px; }
 #edit-count { margin-top: 8px; padding-bottom: 8px; }
-#edit-students li {
+.edit-list li {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -232,9 +230,12 @@ main { padding: 16px; }
   padding: 8px 0;
   border-top: 1px solid var(--line);
 }
-#edit-students button { flex: none; color: var(--absent); font-size: 14px; }
-#remove-message { min-height: 0; }
-#remove-message:empty { display: none; }
+.edit-list button { flex: none; padding: 0 12px; font-size: 14px; }
+.edit-list .remove { color: var(--absent); }
+#list-message { min-height: 0; }
+#list-message:empty { display: none; }
+#removed-section { margin-top: 28px; }
+#removed-section p { padding: 4px 0 10px; color: var(--muted); font-size: 14px; }
 #delete-class {
   width: 100%;
   min-height: 52px;
@@ -246,8 +247,10 @@ main { padding: 16px; }
 }
 #edit-status { color: var(--muted); }
 #edit-status.error { color: var(--absent); font-weight: 600; }
-#new-class { padding: 20px; }
-#new-class h2 { margin-bottom: 14px; font-size: 20px; }
+#new-class, #change-student { padding: 20px; }
+#new-class h2, #change-student h2 { margin-bottom: 14px; font-size: 20px; }
+#student-roll-label { margin-top: 14px; }
+.hint { padding-top: 8px; color: var(--muted); font-size: 14px; }
 
 /* Summary */
 #summary-status { color: var(--muted); }
