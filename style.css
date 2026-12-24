@@ -64,6 +64,14 @@ button:focus-visible { outline: 3px solid #6f9bea; outline-offset: 2px; }
 .logo span { display: block; white-space: nowrap; }
 .logo i { font-weight: 200; font-style: italic; }
 .logo b { margin-left: 3px; font-weight: 800; }
+#google-box {
+  display: flex;
+  justify-content: center;
+  max-width: 340px;
+  min-height: 44px; /* keeps the space while Google's button loads */
+  margin: 28px auto 16px;
+  color-scheme: light; /* no dark box around Google's button */
+}
 #google {
   display: flex;
   align-items: center;

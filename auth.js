@@ -3,7 +3,12 @@
 // What stays on the phone is a login pass that Supabase issues, renewed by itself,
 // so the teacher stays signed in until she logs out.
 //
-// How it goes: the button sends her to Google (startGoogle). Google and Supabase
+// How it goes: Google draws its own button on our page (googleButton). She picks her
+// account in Google's window, Google hands this page a signed note saying who she is,
+// and Supabase swaps that note for the login pass. Google's window names our site.
+//
+// Backup, if Google's button can't load: our own button sends her to Google through
+// Supabase (startGoogle), and Google's page names Supabase's address. Google and Supabase
 // send her back here with a one-time code in the address, which is swapped for the
 // login pass (finishGoogle). The code only works together with a secret that never
 // left this phone, so a copied address is useless to anyone else.
@@ -12,6 +17,8 @@ const Auth = (() => {
   // The publishable key is meant to be visible in web pages. What it can do is
   // decided by the database's access rules. Never put the secret key here.
   const PUBLISHABLE_KEY = "sb_publishable_LBFOK7JacQy_H9X3duIdzQ_yaJQz-ld";
+  // Which app is asking Google. Also meant to be visible in web pages.
+  const GOOGLE_CLIENT_ID = "666991615530-4ippmt1dqd5j6o898d9rkfhm3fe493j8.apps.googleusercontent.com";
   const SESSION_KEY = "attendance-google-session";
   const SECRET_KEY = "attendance-google-secret"; // only there while she is on Google's page
   localStorage.removeItem("attendance-session"); // the old demo login, if this phone has it
@@ -93,6 +100,36 @@ const Auth = (() => {
 
   const base64Url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
+  const hex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+  // Loads Google's sign-in code, only when the sign-in screen needs it.
+  let googleCode = null;
+  function loadGoogle() {
+    if (!googleCode) {
+      googleCode = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        const fail = () => {
+          googleCode = null; // so the next visit to the sign-in screen tries again
+          script.remove();
+          reject(new Error("Google's sign-in button did not load"));
+        };
+        const timer = setTimeout(fail, 8000);
+        script.src = "https://accounts.google.com/gsi/client";
+        script.onload = () => {
+          clearTimeout(timer);
+          if (window.google && google.accounts && google.accounts.id) resolve();
+          else fail();
+        };
+        script.onerror = () => {
+          clearTimeout(timer);
+          fail();
+        };
+        document.head.append(script);
+      });
+    }
+    return googleCode;
+  }
+
   // What Google and Supabase sent back: normally after "?", but some errors come after "#".
   let returned = new URLSearchParams(location.search);
   if (!returned.has("code") && !returned.has("error")) {
@@ -102,6 +139,25 @@ const Auth = (() => {
 
   userId = readSession().userId || null;
 
+  // Swaps Google's signed note for the login pass. Returns null, or a message to show.
+  async function finishGoogleButton(note, secret) {
+    try {
+      const response = await requestSession("id_token", { provider: "google", id_token: note, nonce: secret });
+      const data = await response.json();
+      if (response.ok) {
+        userId = storeSession(data).userId;
+        return null;
+      }
+      console.error(data);
+      if (response.status === 429) return "Too many tries. Wait a few minutes, then try again.";
+      if (data.error_code === "signup_disabled") return "New teachers can't sign in yet. New sign-ups are turned off in Supabase.";
+      return "Google sign-in didn't work. Please try again.";
+    } catch (problem) {
+      console.error(problem);
+      return "Could not sign in. Check your internet connection and try again.";
+    }
+  }
+
   return {
     userId: () => userId,
 
@@ -110,7 +166,30 @@ const Auth = (() => {
       onEnded = callback;
     },
 
-    // Leaves this page for Google's sign-in page.
+    // Puts Google's own button in the given box. onResult gets null if signing in
+    // worked, or a message to show the teacher. onStart runs when she has picked an account.
+    async googleButton(box, onStart, onResult) {
+      await loadGoogle();
+      // A one-time secret. Google signs its hash into the note, and Supabase checks it
+      // against the secret, so a copied note can't be used from anywhere else.
+      const secret = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+      const hash = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret))));
+      google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        nonce: hash,
+        callback: async ({ credential }) => {
+          onStart();
+          onResult(await finishGoogleButton(credential, secret));
+        },
+      });
+      box.replaceChildren();
+      google.accounts.id.renderButton(box, {
+        type: "standard", theme: "outline", size: "large", text: "signin_with", shape: "rectangular",
+        width: Math.min(340, box.clientWidth || 300),
+      });
+    },
+
+    // Backup: leaves this page for Google's sign-in page, through Supabase.
     async startGoogle() {
       const secret = base64Url(crypto.getRandomValues(new Uint8Array(48)));
       const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));

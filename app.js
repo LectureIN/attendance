@@ -1045,6 +1045,27 @@ function showLogin(message = "") {
   $("name-page").hidden = true;
   $("login").hidden = false;
   $("login-message").textContent = message;
+  showGoogleButton();
+}
+
+// Google's own button, or ours if Google's can't load.
+async function showGoogleButton() {
+  $("google-box").hidden = false;
+  $("google").hidden = true;
+  try {
+    await Auth.googleButton($("google-box"), () => {
+      $("login-message").textContent = "";
+      $("login").hidden = true;
+      $("opening").hidden = false;
+    }, (problem) => {
+      if (problem) showLogin(problem);
+      else openApp();
+    });
+  } catch (error) {
+    console.error(error);
+    $("google-box").hidden = true;
+    $("google").hidden = false;
+  }
 }
 
 // Clears everything on screen, so the next person on this phone sees nothing.
