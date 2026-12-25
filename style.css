@@ -139,13 +139,13 @@ header button:focus-visible, footer button:focus-visible { outline-color: #fff; 
 header .bevel {
   padding: 0 12px;
   border: 3px solid;
-  border-color: #9a91dc #453c86 #3b3376 #8279c8;
-  background: #574da0;
+  border-color: #857bc9 #393172 #2f2862 #6e64b3;
+  background: #4a4189;
   box-shadow: 0 4px 0 #15112e;
 }
 header #to-classes, header #summary-back, header #edit-back { padding: 0 10px; }
 header .bevel:active {
-  border-color: #3b3376 #8279c8 #9a91dc #453c86;
+  border-color: #2f2862 #6e64b3 #857bc9 #393172;
   box-shadow: none;
   transform: translateY(4px);
 }
