@@ -9,6 +9,16 @@
         "8765"
       ],
       "port": 8765
+    },
+    {
+      "name": "attendance-wifi",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "dev-server.py",
+        "8765",
+        "wifi"
+      ],
+      "port": 8765
     }
   ]
 }
