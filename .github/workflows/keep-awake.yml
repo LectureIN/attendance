@@ -1,0 +1,42 @@
+# Keeps the Supabase project awake during college vacations, by reading the one row
+# in the keep_awake table (see supabase-keep-awake.sql). It only ever reads.
+#
+# GitHub switches this off after 60 days with no activity in the repo.
+# To switch it back on: Actions tab > Keep Supabase awake > Enable workflow.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: "17 */6 * * *" # 00:17, 06:17, 12:17 and 18:17 UTC
+  workflow_dispatch: # the "Run workflow" button in the Actions tab
+
+permissions: {} # it needs no access to this repo
+
+jobs:
+  read-one-row:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read the keep_awake row
+        env:
+          PROJECT_URL: https://fugcasgbvfioctniimns.supabase.co
+          # The public key, the same one as in auth.js. Never put a secret key here.
+          PUBLISHABLE_KEY: sb_publishable_LBFOK7JacQy_H9X3duIdzQ_yaJQz-ld
+        run: |
+          # Prints the reply, then its status code on a line of its own.
+          reply=$(curl --silent --show-error --max-time 30 --retry 3 \
+            --header "apikey: $PUBLISHABLE_KEY" --write-out '\n%{http_code}' \
+            "$PROJECT_URL/rest/v1/keep_awake?select=id&limit=1")
+          status=${reply##*$'\n'}
+          body=${reply%$'\n'*}
+          echo "Status: $status"
+          echo "Reply: $body"
+          if [ "$status" != 200 ]; then
+            echo "::error::Supabase did not reply with 200."
+            exit 1
+          fi
+          if [ "$body" != '[{"id":1}]' ]; then
+            echo "::error::The reply did not contain the keep_awake row."
+            exit 1
+          fi
+          echo "The database answered, so the project is awake."
