@@ -174,7 +174,7 @@ function refresh() {
   $("retry-save").hidden = !saveFailed;
   $("save-day").hidden = saveFailed;
   $("save-day").disabled = true;
-  $("save-day").classList.remove("done");
+  $("save-day").classList.remove("done", "waiting");
   $("save-day").textContent = "Save";
   if (!record) return;
 
@@ -183,10 +183,14 @@ function refresh() {
     button.setAttribute("aria-pressed", statusById.get(button.dataset.id) === button.dataset.status);
   }
 
-  // Save: can't be used until everyone is marked. Once done, it says "Saved".
+  // Save: until everyone is marked it is grey, and a tap only shows who was missed.
+  // Once done, it says "Saved".
   const button = $("save-day");
-  if (!record.students.length || record.students.some((s) => !s.status)) return;
-  if (record.saved) {
+  if (!record.students.length) return;
+  if (record.students.some((s) => !s.status)) {
+    button.classList.add("waiting");
+    button.disabled = false;
+  } else if (record.saved) {
     button.textContent = "Saved";
     button.classList.add("done");
   } else {
@@ -314,9 +318,27 @@ $("all-absent").addEventListener("click", () => markAll("absent"));
 
 $("retry-save").addEventListener("click", saveOpenDay);
 
+// Scrolls to the first student with no mark, in the middle of the space between the
+// top and bottom bars, and highlights the row for 2 seconds.
+let missedTimer;
+function showMissed() {
+  const row = $("students").children[record.students.findIndex((s) => !s.status)];
+  const middle = (box) => (box.top + box.bottom) / 2;
+  const space = {
+    top: $("class-page").querySelector("header").getBoundingClientRect().bottom,
+    bottom: $("actions").getBoundingClientRect().top,
+  };
+  window.scrollBy(0, middle(row.getBoundingClientRect()) - middle(space));
+  clearTimeout(missedTimer);
+  for (const other of $("students").querySelectorAll(".missed")) other.classList.remove("missed");
+  row.classList.add("missed");
+  missedTimer = setTimeout(() => row.classList.remove("missed"), 2000);
+}
+
 // Save: turns the day from a draft into a saved day. Only possible once everyone is marked.
 $("save-day").addEventListener("click", () => {
-  if (dayChanged() || !record || record.students.some((s) => !s.status)) return;
+  if (dayChanged() || !record) return;
+  if (record.students.some((s) => !s.status)) return showMissed();
   record.wantSaved = true;
   dirty = true;
   saveOpenDay();

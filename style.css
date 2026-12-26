@@ -189,6 +189,8 @@ main { padding: 16px; }
   padding: 8px 0;
   border-top: 1px solid var(--line);
 }
+/* The student she missed (see showMissed). The shadows stretch the colour to the sides. */
+#students .missed { background: #fbe7b2; box-shadow: -8px 0 0 #fbe7b2, 8px 0 0 #fbe7b2; }
 .roll { flex: none; min-width: 26px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .name { flex: 1; min-width: 0; overflow-wrap: break-word; }
 #students button {
@@ -365,9 +367,10 @@ footer button { background: transparent; border-color: rgb(255 255 255 / .7); co
   border-color: transparent;
   color: rgb(255 255 255 / .75);
 }
-/* Save fills the bar. Until everyone is marked it is see-through and can't be tapped. */
+/* Save fills the bar. Until everyone is marked it is see-through, and a tap only
+   shows who was missed. */
 #save-day, #retry-save { flex: 1; min-height: 52px; border-radius: 22px; font-size: 17px; font-weight: 700; }
-#save-day:disabled { background: #ffffff24; color: #fff; }
+#save-day:disabled, #save-day.waiting { border-color: transparent; background: #ffffff24; color: #fff; }
 
 /* The short "Saved" message, just above the bottom bar (which it moves with) */
 #toast {
