@@ -132,8 +132,6 @@ function dayChanged() {
 
 // ---------- The list ----------
 
-const withStatus = (status) => record.students.filter((s) => s.status === status);
-
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -184,21 +182,14 @@ function refresh() {
   for (const button of $("students").querySelectorAll("button")) {
     button.setAttribute("aria-pressed", statusById.get(button.dataset.id) === button.dataset.status);
   }
-  const present = withStatus("present").length;
-  const absent = withStatus("absent").length;
-  const unmarked = record.students.length - present - absent;
 
-  // Save: how many are left, then "Save" with the counts once everyone is marked,
-  // then "Saved" once done.
+  // Save: can't be used until everyone is marked. Once done, it says "Saved".
   const button = $("save-day");
-  if (!record.students.length) return;
-  if (unmarked) {
-    button.textContent = `${unmarked} left to mark`;
-  } else if (record.saved) {
+  if (!record.students.length || record.students.some((s) => !s.status)) return;
+  if (record.saved) {
     button.textContent = "Saved";
     button.classList.add("done");
   } else {
-    button.textContent = `Save: ${present} present, ${absent} absent`;
     button.disabled = false;
   }
 }
