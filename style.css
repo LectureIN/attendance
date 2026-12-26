@@ -157,7 +157,7 @@ main { padding: 16px; }
   flex: 1;
   min-height: 60px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 22px;
   color: #fff;
   font-size: 18px;
   font-weight: 700;
@@ -191,7 +191,14 @@ main { padding: 16px; }
 }
 .roll { flex: none; min-width: 26px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .name { flex: 1; min-width: 0; overflow-wrap: break-word; }
-#students button { flex: none; padding: 0 10px; font-size: 14px; }
+#students button {
+  flex: none;
+  padding: 0 10px;
+  border-color: #d5d2e2;
+  border-radius: 22px;
+  background: #f4f3fa;
+  font-size: 14px;
+}
 #students .present[aria-pressed="true"] { background: var(--present); border-color: var(--present); color: #fff; }
 #students .absent[aria-pressed="true"] { background: var(--absent); border-color: var(--absent); color: #fff; }
 
