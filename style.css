@@ -6,7 +6,7 @@
   --present: #17734a;
   --absent: #b3261e;
   --brand: linear-gradient(to right, #0f766e, #6d28d9); /* sign-in screen only; dark enough for white text */
-  --bar: #2a2650; /* top and bottom bars, and the solid buttons that match them */
+  --bar: #2a254f; /* top and bottom bars, and the solid buttons that match them */
 }
 
 * { box-sizing: border-box; }
@@ -133,6 +133,18 @@ header button:focus-visible, footer button:focus-visible { outline-color: #fff; 
 #to-classes, #summary-back, #edit-back { padding: 0 12px; font-size: 15px; }
 #open-summary { margin-left: auto; }
 #open-summary, #open-calendar { min-width: 104px; } /* same width, so they line up */
+/* Glass buttons on the navy bars: Classes, Back, Summary, Calendar, Log out and Edit.
+   They have no border, so the padding is 1px more: the size stays the same. */
+button.glass {
+  padding: 0 15px;
+  border: 0;
+  border-radius: 22px;
+  background: #ffffff24;
+  box-shadow: inset 0 1px 1px #ffffffa6, inset 0 0 0 1px #ffffff40, 0 3px 10px #0000002e;
+  color: #fff;
+}
+#to-classes.glass, #summary-back.glass, #edit-back.glass { padding: 0 13px; }
+button.glass:active { transform: scale(.97); }
 #past-bar { padding-block: 6px; background: #fbe7b2; color: var(--ink); font-size: 14px; }
 #past-bar button { border-color: var(--ink); color: var(--ink); }
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#2a2650">
+  <meta name="theme-color" content="#2a254f">
   <title>Attendance</title>
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="manifest" href="manifest.json">
@@ -59,7 +59,7 @@
       <header>
         <div class="top-bar">
           <h1 id="hello"></h1>
-          <button id="log-out" type="button">Log out</button>
+          <button id="log-out" class="glass" type="button">Log out</button>
         </div>
       </header>
       <main>
@@ -79,7 +79,7 @@
 
       <footer id="home-actions">
         <button id="add-class" type="button" disabled>Add class</button>
-        <button id="edit-classes" type="button">Edit</button>
+        <button id="edit-classes" class="glass" type="button">Edit</button>
         <button id="done-editing" type="button" hidden>Done</button>
       </footer>
     </div>
@@ -87,7 +87,7 @@
     <div id="edit-page" hidden>
       <header>
         <div class="class-bar">
-          <button id="edit-back" type="button">&#8592; Classes</button>
+          <button id="edit-back" class="glass" type="button">&#8592; Classes</button>
         </div>
         <div class="top-bar">
           <h1>Edit class</h1>
@@ -133,13 +133,13 @@
     <div id="class-page" hidden>
       <header>
         <div class="class-bar">
-          <button id="to-classes" type="button">&#8592; Classes</button>
+          <button id="to-classes" class="glass" type="button">&#8592; Classes</button>
           <span id="class-name"></span>
-          <button id="open-summary" type="button">Summary</button>
+          <button id="open-summary" class="glass" type="button">Summary</button>
         </div>
         <div class="top-bar">
           <h1><span id="day"></span><span id="date"></span></h1>
-          <button id="open-calendar" type="button">Calendar</button>
+          <button id="open-calendar" class="glass" type="button">Calendar</button>
         </div>
         <div id="past-bar" hidden>
           <span>You're viewing a past day</span>
@@ -174,7 +174,7 @@
     <div id="summary-page" hidden>
       <header>
         <div class="class-bar">
-          <button id="summary-back" type="button">&#8592; Back</button>
+          <button id="summary-back" class="glass" type="button">&#8592; Back</button>
           <span id="summary-class"></span>
         </div>
         <div class="top-bar">
