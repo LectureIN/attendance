@@ -178,7 +178,6 @@ function refresh() {
   $("save-day").disabled = true;
   $("save-day").classList.remove("done");
   $("save-day").textContent = "Save";
-  $("counts").textContent = "";
   if (!record) return;
 
   const statusById = new Map(record.students.map((s) => [s.id, s.status]));
@@ -188,9 +187,9 @@ function refresh() {
   const present = withStatus("present").length;
   const absent = withStatus("absent").length;
   const unmarked = record.students.length - present - absent;
-  $("counts").textContent = `${present} present, ${absent} absent`;
 
-  // Save: greyed out until everyone is marked, then "Save", then "Saved" once done.
+  // Save: how many are left, then "Save" with the counts once everyone is marked,
+  // then "Saved" once done.
   const button = $("save-day");
   if (!record.students.length) return;
   if (unmarked) {
@@ -199,7 +198,7 @@ function refresh() {
     button.textContent = "Saved";
     button.classList.add("done");
   } else {
-    button.textContent = "Save";
+    button.textContent = `Save: ${present} present, ${absent} absent`;
     button.disabled = false;
   }
 }
@@ -1073,7 +1072,7 @@ function clearApp() {
   pageChange++;
   openClass = editing = classList = openDate = shownMonth = record = null;
   dirty = saveFailed = loading = false;
-  for (const id of ["hello", "classes", "classes-message", "class-name", "day", "date", "saved", "counts", "students", "month", "days",
+  for (const id of ["hello", "classes", "classes-message", "class-name", "day", "date", "saved", "students", "month", "days",
                     "summary-class", "summary-status", "class-average", "classes-taken", "summary-note", "below-75", "above-75", "no-days", "edit-status", "edit-count", "edit-students", "rename-message", "student-message", "list-message", "removed-students", "delete-message", "first-name-message", "teacher-message"]) {
     $(id).replaceChildren();
   }

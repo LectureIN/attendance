@@ -355,7 +355,9 @@ footer button { background: transparent; border-color: rgb(255 255 255 / .7); co
   border-color: transparent;
   color: rgb(255 255 255 / .75);
 }
-#counts { font-size: 14px; }
+/* Save fills the bar. Until everyone is marked it is see-through and can't be tapped. */
+#save-day, #retry-save { flex: 1; min-height: 52px; border-radius: 22px; font-size: 17px; font-weight: 700; }
+#save-day:disabled { background: #ffffff24; color: #fff; }
 
 /* The short "Saved" message, just above the bottom bar (which it moves with) */
 #toast {
@@ -376,7 +378,6 @@ footer button { background: transparent; border-color: rgb(255 255 255 / .7); co
 }
 #toast::before { content: "\2713  "; }
 #toast.shown { opacity: 1; transform: translate(-50%, 0); }
-#save-day, #retry-save { flex: none; min-width: 150px; }
 #save-day.done { background: transparent; border-color: #fff; color: #fff; }
 #save-day.done::before { content: "\2713  "; }
 button:disabled { opacity: .45; cursor: default; }
@@ -455,3 +456,4 @@ dialog:not([open]) { display: none; }
 .no-gap #google svg { margin-right: 12px; }
 .no-gap .mark-all > * + *, .no-gap .big-numbers > * + *, .no-gap .sure-buttons > * + * { margin-left: 10px; }
 .no-gap .field-row > * + *, .no-gap #students li > * + *, .no-gap .edit-list li > * + *, .no-gap .summary-list li > * + * { margin-left: 8px; }
+.no-gap #save-day { margin-left: 0; } /* only one of Try again and Save shows at a time */
