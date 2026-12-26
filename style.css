@@ -325,13 +325,16 @@ main { padding: 16px; }
 .summary-list .nobody { color: var(--muted); }
 #download {
   width: 100%;
-  min-height: 56px;
+  min-height: 52px; /* the same size and shape as Save on the class page */
   margin-top: 28px;
-  background: var(--bar);
   border-color: var(--bar);
+  border-radius: 22px;
+  background: var(--bar);
   color: #fff;
-  font-size: 18px;
+  font-size: 17px;
+  font-weight: 700;
 }
+#download:active { transform: scale(.97); }
 #download-message { padding: 10px 0 24px; color: var(--muted); font-size: 14px; }
 #download-message.error { color: var(--absent); font-weight: 600; }
 
